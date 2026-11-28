@@ -133,9 +133,13 @@ class Backend:
     container: dict[str, Any] | None = field(default=None, compare=False, hash=False)
     # An api backend's options (api_providers.DEFAULT_OPTIONS: protocols, auth, models, ...); never its key.
     options: dict[str, Any] | None = field(default=None, compare=False, hash=False)
+    # What the console and launcher show it as ("Desk GPU"); None shows its name. The name stays its id.
+    label: str | None = field(default=None, compare=False, hash=False)
 
     def public(self) -> dict[str, Any]:
         value: dict[str, Any] = {"type": self.type, "url": self.url}
+        if self.label:
+            value["label"] = self.label
         if self.machine:
             value["machine"] = self.machine
         if self.container:
@@ -147,7 +151,24 @@ class Backend:
 
 def _backend(name: str, value: dict[str, Any]) -> Backend:
     """A backend from its stored row or an imported document. Fields from older versions (metrics_url: machines report their own load now) are dropped."""
-    return Backend(name=name, **{key: item for key, item in value.items() if key in Backend.__dataclass_fields__ and key != "name"})
+    fields = {key: item for key, item in value.items() if key in Backend.__dataclass_fields__ and key != "name"}
+    fields["label"] = backend_label(fields.get("label"))
+    return Backend(name=name, **fields)
+
+
+LABEL_LIMIT = 80
+
+
+def backend_label(value: Any) -> str | None:
+    """A backend's display name: one line of at most LABEL_LIMIT characters, or None for none."""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError("A provider's label is text")
+    label = " ".join(value.split())
+    if len(label) > LABEL_LIMIT:
+        raise ValueError(f"A provider's label is at most {LABEL_LIMIT} characters")
+    return label or None
 
 
 @dataclass
@@ -808,7 +829,7 @@ def _priority(backend: Backend) -> int:
 
 
 def _backend_row(backend: Backend) -> dict[str, Any]:
-    return {"type": backend.type, "url": backend.url, "machine": backend.machine, "container": backend.container, "options": backend.options}
+    return {"type": backend.type, "url": backend.url, "machine": backend.machine, "container": backend.container, "options": backend.options, "label": backend.label}
 
 
 def _replace_backends(connection: Any, backends: dict[str, dict[str, Any]]) -> None:
@@ -826,7 +847,7 @@ def stored_config(connection: Any) -> tuple[dict[str, Any], dict[str, Any]]:
     }
     rows = connection.execute(select(schema.backends).order_by(schema.backends.c.position, schema.backends.c.name)).mappings()
     document["backends"] = {
-        row["name"]: {key: row[key] for key in ("type", "url", "machine", "container", "options") if row[key] is not None}
+        row["name"]: {key: row[key] for key in ("type", "url", "machine", "container", "options", "label") if row[key] is not None}
         for row in rows
     }
     return document, kv.get(connection, schema.settings, "models") or {}
@@ -919,7 +940,7 @@ def _validate_network_config(value: dict[str, Any]) -> dict[str, Any]:
     # None at all is fine: agents on their own accounts need none, and machines add the rest.
     if not isinstance(raw_backends, dict):
         raise ValueError("backends must be an object")
-    backends: dict[str, dict[str, str]] = {}
+    backends: dict[str, dict[str, Any]] = {}
     for raw_name, raw_backend in raw_backends.items():
         name = str(raw_name).strip()
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name):
@@ -935,6 +956,9 @@ def _validate_network_config(value: dict[str, Any]) -> dict[str, Any]:
             "type": backend_type,
             "url": _validate_http_url(raw_backend.get("url"), f"Backend '{name}' URL"),
         }
+        label = backend_label(raw_backend.get("label"))
+        if label:
+            backends[name]["label"] = label
     default_backend = str(value.get("default_backend", "")).strip()
     if default_backend not in backends and (backends or default_backend):
         raise ValueError("Default backend must match a configured backend")

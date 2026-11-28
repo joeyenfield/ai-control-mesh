@@ -69,6 +69,7 @@ export function routeOf(item: Routed, backends: Record<string, Backend> | undefi
 /** Short text naming where one request or session went, e.g. "Ollama · desktop". */
 export function routeDetail(item: Routed, route: RouteKind, backends?: Record<string, Backend>): string {
   if (route === "account") return ACCOUNT_NAMES[item.client ?? ""] ?? "Account";
-  if (route === "hosted") return `${providerLabel(backends?.[item.backend]?.type ?? "anthropic")} · ${item.backend}`;
-  return `${providerLabel(backends?.[item.backend]?.type ?? "ollama", true)} · ${item.backend}`;
+  const name = backends?.[item.backend]?.label || item.backend;
+  if (route === "hosted") return `${providerLabel(backends?.[item.backend]?.type ?? "anthropic")} · ${name}`;
+  return `${providerLabel(backends?.[item.backend]?.type ?? "ollama", true)} · ${name}`;
 }

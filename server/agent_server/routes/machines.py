@@ -28,6 +28,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.responses import PlainTextResponse, StreamingResponse
 
 from .. import auth, mcp, remote, stats
+from ..config import backend_label
 from ..fleet import (
     FEATURES, PROVIDER_TYPES, FleetError, allowed, can_manage, can_see, checked_access, parse_provider, provider_address,
     provider_request, within_roots,
@@ -374,6 +375,12 @@ def register(app: FastAPI, runtime: Runtime) -> None:
             name = f"{base}-{kind}-{suffix}"
             suffix += 1
         value: dict[str, Any] = {"type": kind, "url": url, "machine": target.id}
+        try:
+            label = backend_label((data or {}).get("label"))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if label:
+            value["label"] = label
         if kind == "api":
             # Only Chat Completions is assumed: LM Studio, vLLM and SGLang all have it. Responses and Messages
             # depend on the server's version, so an admin turns them on (the organization's API providers page).
@@ -381,6 +388,27 @@ def register(app: FastAPI, runtime: Runtime) -> None:
         async with runtime.config_lock:
             runtime.settings.save_backend(name, value)
         return {"backend": name, "url": url}
+
+    @app.put("/api/machines/{machine_id}/providers/{provider_id}/label")
+    async def provider_label(machine_id: str, provider_id: str, request: Request) -> dict[str, Any]:
+        """Name a model server the machine runs as people see it ("Desk GPU"); an empty label shows its backend's name
+        again. Only the display changes: the backend keeps its name, which sessions, records and --backend use. For the
+        admins of the machine's organization, like adopting it (auth.ADMIN_ONLY; visible() keeps out other tenants)."""
+        require_trusted(request)
+        target = visible(machine_id, request)
+        data = await request.json()
+        if not isinstance(data, dict) or "label" not in data:
+            raise HTTPException(status_code=400, detail="Send the label, or an empty one to show the provider's name")
+        try:
+            label = backend_label(data["label"])
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        async with runtime.config_lock:
+            _, _, backend = provider(target, provider_id)
+            if backend is None:
+                raise HTTPException(status_code=404, detail=f"That model server on {target.name} isn't a provider yet: add it first")
+            runtime.settings.save_backend(backend.name, {**backend.public(), "label": label})
+        return {"backend": backend.name, "label": label}
 
     async def ask(target: Any, op: str, timeout: float | None = 30.0, channel: str = "provider", **fields: Any) -> dict[str, Any]:
         try:

@@ -13,6 +13,8 @@ export interface ApiCredential {
 export interface Backend {
   type: string;
   url: string;
+  /** What people see it called ("Desk GPU"); the name stays its id, in sessions, records and --backend. */
+  label?: string;
   /** The fleet machine that runs it. Hosted APIs have none, and so do backends set up before machines supplied them. */
   machine?: string;
   /** The model server on its machine, such as ollama-11434, in /api/status; the console manages it through the machine. */
@@ -1849,6 +1851,8 @@ export interface MachineProvider {
   url: string | null;
   /** The backend agents use it as, or null until it's added. */
   backend: string | null;
+  /** The name people gave that backend, if any (Backend.label). */
+  label?: string | null;
   /** The machine runs it in a container for the server. */
   container: boolean;
   /** The machine reports it running now. */
@@ -1885,6 +1889,7 @@ export function machineProviders(machine: FleetMachine, backends: Record<string,
       models: current?.models ?? null, flavor: current?.flavor ?? null,
     });
   }
+  for (const provider of found.values()) provider.label = provider.backend ? backends?.[provider.backend]?.label || null : null;
   return [...found.values()].sort((a, b) => a.kind.localeCompare(b.kind) || a.port - b.port);
 }
 
@@ -2818,8 +2823,17 @@ export const api = {
     }),
   openShell: (machineId: string, project: string) =>
     request<FleetLaunch>(`/api/machines/${encodeURIComponent(machineId)}/shell`, { method: "POST", body: JSON.stringify({ project }) }),
-  adoptProvider: (machineId: string, type: string) =>
-    request<{ backend: string; url: string }>(`/api/machines/${encodeURIComponent(machineId)}/providers/adopt`, { method: "POST", body: JSON.stringify({ type }) }),
+  adoptProvider: (machineId: string, type: string, label?: string) =>
+    request<{ backend: string; url: string }>(`/api/machines/${encodeURIComponent(machineId)}/providers/adopt`, {
+      method: "POST",
+      body: JSON.stringify(label?.trim() ? { type, label: label.trim() } : { type }),
+    }),
+  /** Name a machine's provider as people see it; "" shows its backend's name again. */
+  labelProvider: (machineId: string, providerId: string, label: string) =>
+    request<{ backend: string; label: string | null }>(
+      `/api/machines/${encodeURIComponent(machineId)}/providers/${encodeURIComponent(providerId)}/label`,
+      { method: "PUT", body: JSON.stringify({ label }) },
+    ),
   /** Start or stop a machine's model server; profile names a Strata profile, variant how to install llama.cpp. */
   machineServer: (machineId: string, kind: "ollama" | "strata" | "llamacpp", action: ServerActionName, profile?: string, variant?: string) =>
     request<{ servers: MachineServers }>(`/api/machines/${encodeURIComponent(machineId)}/servers/${kind}/${action}`, {

@@ -7,6 +7,7 @@ import { AgentPicker } from "../components/AgentPicker";
 import { McpChoice, McpUrls, mcpArgs } from "../components/McpChoice";
 import { remember, remembered, useAgents, useAuth, useClipboard, useMachines, useModels, useStatus } from "../hooks";
 import { PartTag } from "../components/PartTag";
+import { backendTitle, ProviderSelect } from "../components/ProviderSelect";
 import { ShareChoice, shareArgs } from "../components/Sharing";
 import { providerLabel, ROUTES, type RouteKind } from "../routes";
 import { LaunchForm } from "./Machine";
@@ -356,19 +357,7 @@ function ProxyCommand({ agent }: { agent: Agent }) {
         </p>
       ) : (
         <div className="form-grid two">
-          <label className="field">
-            {route !== "ollama" ? "Hosted API" : "Own provider"}
-            <select value={backend} onChange={(event) => setBackend(event.target.value)}>
-              {backends.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                  {status.data?.backends[name]?.machine_name
-                    ? status.data.backends[name].machine_name === name ? "" : ` (on ${status.data.backends[name].machine_name})`
-                    : ` (${route === "ollama" ? "" : `${providerLabel(status.data?.backends[name]?.type, true)}, `}${hostOf(status.data?.backends[name]?.url ?? "")})`}
-                </option>
-              ))}
-            </select>
-          </label>
+          <ProviderSelect label={route !== "ollama" ? "Hosted API" : "Provider"} names={backends} value={backend} onChange={setBackend} preferred={preferredBackend} />
           <label className="field">
             Model
             {route === "hosted" ? (
@@ -390,7 +379,7 @@ function ProxyCommand({ agent }: { agent: Agent }) {
           </label>
         </div>
       )}
-      {backendState && !backendState.online && <p className="bad">{backend} is offline: {backendState.error}</p>}
+      {backendState && !backendState.online && <p className="bad">{backendTitle(backend, status.data?.backends[backend])} is offline: {backendState.error}</p>}
       <CodeLine text={launcher} onCopy={() => copy(launcher, "Command copied")} />
       <details className="start-options">
         <summary>Options: payloads, watching, MCP servers, sharing</summary>
@@ -406,14 +395,6 @@ function ProxyCommand({ agent }: { agent: Agent }) {
       <ManualSetup agent={agent} disabled={!model} prepare={() => api.prepareAgent(agent.id, { model, backend, trace, mcp })} />
     </>
   );
-}
-
-function hostOf(url: string) {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
 }
 
 const ENVIRONMENTS: { id: InstallEnvironment; label: string }[] = [

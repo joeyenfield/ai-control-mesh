@@ -1691,7 +1691,8 @@ def main() -> None:
         "backends": {
             # Every local provider is on one of the FLEET machines below; only the hosted API isn't.
             "laptop": {"type": "ollama", "url": f"http://127.0.0.1:{LAPTOP}", "machine": "ai-laptop"},
-            "desktop": {"type": "ollama", "url": f"http://127.0.0.1:{DESKTOP}", "machine": "ai-desktop"},
+            # Named in the console (Rename on its provider page), so the lists show "RTX 5090" rather than its name.
+            "desktop": {"type": "ollama", "url": f"http://127.0.0.1:{DESKTOP}", "machine": "ai-desktop", "label": "RTX 5090"},
             "docker": {"type": "docker", "url": f"http://127.0.0.1:{DOCKER}", "machine": "ai-desktop"},
             # The phone's llama.cpp (FakeProviders answers for it; nothing serves agents' traffic there in the demo).
             "pocket": {"type": "llamacpp", "url": "http://127.0.0.1:9931", "machine": "pocket"},

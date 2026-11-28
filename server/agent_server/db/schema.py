@@ -37,6 +37,8 @@ backends = Table(
     Column("container", JSON),
     # An api backend's options (api_providers.py; API step 8). Its key is never here.
     Column("options", JSON),
+    # What people see it called (API step 12): its name stays its id, in sessions, records and --backend.
+    Column("label", String(80)),
 )
 
 agents = Table(

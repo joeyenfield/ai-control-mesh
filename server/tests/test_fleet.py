@@ -157,6 +157,31 @@ def test_an_admin_adds_a_machines_model_server_as_a_backend(tmp_path):
         assert dave.post("/api/machines/m1/providers/adopt", json={"type": "strata"}).status_code == 404
 
 
+def test_an_admin_names_a_machines_provider_without_renaming_its_backend(tmp_path):
+    settings = org_settings(tmp_path)
+    app = create_app(settings)
+    alice, dave = signed_in(app, "alice"), signed_in(app, "dave")
+    with alice, dave, machine(alice):
+        # Not a provider yet: nothing to name.
+        assert dave.put("/api/machines/m1/providers/ollama-11434/label", json={"label": "Desk"}).status_code == 404
+        response = dave.post("/api/machines/m1/providers/adopt", json={"type": "ollama", "label": "  Desk   GPU "})
+        assert response.status_code == 201, response.text
+        assert response.json()["backend"] == "laptop" and settings.backends["laptop"].label == "Desk GPU"
+        assert alice.put("/api/machines/m1/providers/ollama-11434/label", json={"label": "Mine"}).status_code == 403
+        response = dave.put("/api/machines/m1/providers/ollama-11434/label", json={"label": "Big box"})
+        assert response.status_code == 200, response.text
+        assert response.json() == {"backend": "laptop", "label": "Big box"}
+        # Stored, shown to every console with the backend, and kept when the settings page saves the backends.
+        assert stored_backends(settings)["laptop"]["label"] == "Big box"
+        assert dave.get("/api/status").json()["backends"]["laptop"]["label"] == "Big box"
+        settings.update_network_config(settings.network_config())
+        assert settings.backends["laptop"].label == "Big box" and settings.backends["laptop"].machine == "m1"
+        assert dave.put("/api/machines/m1/providers/ollama-11434/label", json={"label": "x" * 81}).status_code == 400
+        assert dave.put("/api/machines/m1/providers/ollama-11434/label", json={"label": 3}).status_code == 400
+        assert dave.put("/api/machines/m1/providers/ollama-11434/label", json={"label": ""}).json()["label"] is None
+        assert settings.backends["laptop"].label is None and "label" not in stored_backends(settings)["laptop"]
+
+
 def test_machines_behind_one_address_each_add_their_own_model_server(tmp_path):
     # A PC and its WSL (or two computers behind a home router) reach the server from the same address,
     # so their Strata looks like the same URL from here; agents reach each through its own machine.

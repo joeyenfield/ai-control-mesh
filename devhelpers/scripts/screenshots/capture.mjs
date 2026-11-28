@@ -155,7 +155,7 @@ await shot("agents-ollama", "/agents?on=build-box&agent=opencode", {
   height: 1480,
   prepare: async (page) => {
     await page.getByRole("button", { name: "Start on build-box" }).waitFor();
-    await page.locator("label.field", { hasText: /^Own provider/ }).locator("select").first().selectOption("desktop");
+    await page.locator("label.field", { hasText: /^Provider/ }).locator("select").first().selectOption("desktop");
     await page.waitForTimeout(600);
     // build-box shares MCP servers: give the agent one.
     await page.locator(".mcp-choice input").first().check();

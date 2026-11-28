@@ -11,6 +11,7 @@ import { StateDot } from "../components/ProviderState";
 import { pollEvery, useAgents, useAuth, useClipboard, useMachines, useModels, useSessions, useStatus, useToast } from "../hooks";
 import { providerLabel } from "../routes";
 import { PartTag } from "../components/PartTag";
+import { backendTitle, ProviderSelect } from "../components/ProviderSelect";
 import { formatRelative } from "../format";
 import { OllamaProvider } from "./Models";
 import { StrataProvider } from "./Strata";
@@ -113,7 +114,7 @@ export function MachinePage() {
       {section === "load" && (
         <MachineLoad
           machine={machine.id}
-          ollama={providers.filter((item) => item.kind === "ollama").map((item) => ({ target: refOf(machine, item), label: item.backend ?? providerName(item) }))}
+          ollama={providers.filter((item) => item.kind === "ollama").map((item) => ({ target: refOf(machine, item), label: item.label || (item.backend ?? providerName(item)) }))}
         />
       )}
       {section && !SECTIONS.includes(section) && (
@@ -141,7 +142,8 @@ function unmanageable(machine: FleetMachine): string | null {
 
 function ProviderView({ machine, provider }: { machine: FleetMachine; provider: MachineProvider }) {
   const target = refOf(machine, provider);
-  const label = provider.backend ?? `${providerName(provider)} on ${machine.name}`;
+  const status = useStatus();
+  const label = provider.backend ? backendTitle(provider.backend, status.data?.backends[provider.backend]) : `${providerName(provider)} on ${machine.name}`;
   const manageable = unmanageable(machine);
   return (
     <>
@@ -159,12 +161,16 @@ function ProviderView({ machine, provider }: { machine: FleetMachine; provider: 
 /** A model server's title on its machine: what it is, where, and whether agents can use it yet. */
 function ProviderHead({ machine, provider }: { machine: FleetMachine; provider: MachineProvider }) {
   const running = answering(machine, provider);
+  const status = useStatus();
+  const [renaming, setRenaming] = useState(false);
+  const admin = useOrgAdmin(machine);
+  const label = provider.backend ? status.data?.backends[provider.backend]?.label : undefined;
   return (
     <div className="provider-head">
       <div className="provider-head-row">
         <h2>
           <span className="kind-tag">{kindLabel(provider)}</span>
-          {provider.backend ?? `Port ${provider.port}`}
+          {provider.backend ? backendTitle(provider.backend, { label }) : `Port ${provider.port}`}
           <span className={`pill ${running ? "good" : ""}`}>
             <StateDot tone={running ? "good" : "idle"} />
             {running ? "Running" : "Not answering"}
@@ -182,9 +188,22 @@ function ProviderHead({ machine, provider }: { machine: FleetMachine; provider: 
           </>
         )}
         {provider.version && ` · version ${provider.version}`}
-        {provider.backend && " · agents use it as the provider "}
-        {provider.backend && <strong>{provider.backend}</strong>}
+        {provider.backend && (
+          <>
+            {" · agents use it as the provider "}
+            <strong>{provider.backend}</strong>
+            {admin && !renaming && (
+              <>
+                {" "}
+                <button type="button" className="link-button" onClick={() => setRenaming(true)}>
+                  {label ? "Rename" : "Name it"}
+                </button>
+              </>
+            )}
+          </>
+        )}
       </p>
+      {provider.backend && renaming && <RenameProvider machine={machine} provider={provider} current={label ?? ""} onDone={() => setRenaming(false)} />}
       {!provider.backend && <AdoptButton machine={machine} provider={provider} />}
     </div>
   );
@@ -229,28 +248,82 @@ function ProviderControls({ machine, provider }: { machine: FleetMachine; provid
   return null;
 }
 
+/** Admins of the machine's organization add its model servers as providers and name them (site admins don't reach other organizations). */
+function useOrgAdmin(machine: FleetMachine): boolean {
+  const identity = useAuth().data?.identity;
+  return Boolean(identity && identity.role === "admin" && (!machine.tenant || machine.tenant === identity.tenant));
+}
+
+/** The longest name a provider can have, as the server allows. */
+const LABEL_LIMIT = 80;
+
 function AdoptButton({ machine, provider }: { machine: FleetMachine; provider: MachineProvider }) {
   const client = useQueryClient();
   const notify = useToast();
-  const identity = useAuth().data?.identity;
-  // Admins of the machine's organization add its model servers as providers (site admins don't reach other organizations).
-  const admin = Boolean(identity && identity.role === "admin" && (!machine.tenant || machine.tenant === identity.tenant));
+  const admin = useOrgAdmin(machine);
+  const [label, setLabel] = useState("");
   const adopt = useMutation({
-    mutationFn: () => api.adoptProvider(machine.id, provider.kind),
+    mutationFn: () => api.adoptProvider(machine.id, provider.kind, label),
     onSuccess: (result) => {
-      notify(`Added the provider ${result.backend}. Agents can use it now.`);
+      notify(`Added the provider ${label.trim() || result.backend}. Agents can use it now.`);
       client.invalidateQueries();
     },
     onError: (error: Error) => notify(error.message),
   });
   if (!admin) return <p className="callout">Agents can use it once an admin of its organization adds it as a provider.</p>;
   return (
-    <div className="callout row wrap">
+    <form
+      className="callout row wrap"
+      onSubmit={(event) => {
+        event.preventDefault();
+        adopt.mutate();
+      }}
+    >
       <span>Agents can't use it yet. Add it as a provider and every agent that speaks its API can.</span>
-      <button type="button" className="primary small" disabled={adopt.isPending || !machine.connected} onClick={() => adopt.mutate()}>
+      <input
+        aria-label="Name it (optional)" placeholder={`Name it, such as ${machine.name} GPU (optional)`} value={label} maxLength={LABEL_LIMIT}
+        onChange={(event) => setLabel(event.target.value)}
+      />
+      <button type="submit" className="primary small" disabled={adopt.isPending || !machine.connected}>
         {adopt.isPending ? "Adding…" : "Add as a provider"}
       </button>
-    </div>
+    </form>
+  );
+}
+
+/** Naming a provider as people see it, when they pick one to start an agent with; its name for --backend stays. */
+function RenameProvider({ machine, provider, current, onDone }: { machine: FleetMachine; provider: MachineProvider; current: string; onDone: () => void }) {
+  const client = useQueryClient();
+  const notify = useToast();
+  const [label, setLabel] = useState(current);
+  const save = useMutation({
+    mutationFn: () => api.labelProvider(machine.id, provider.id, label),
+    onSuccess: (result) => {
+      notify(result.label ? `It shows as ${result.label} now.` : `It shows as ${result.backend} again.`);
+      client.invalidateQueries();
+      onDone();
+    },
+    onError: (error: Error) => notify(error.message),
+  });
+  return (
+    <form
+      className="callout row wrap"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save.mutate();
+      }}
+    >
+      <span>
+        The name people see when they choose a provider. Agents and <code>--backend</code> still use <code>{provider.backend}</code>.
+      </span>
+      <input aria-label="Provider name" placeholder={provider.backend ?? ""} value={label} maxLength={LABEL_LIMIT} autoFocus onChange={(event) => setLabel(event.target.value)} />
+      <button type="submit" className="primary small" disabled={save.isPending}>
+        {save.isPending ? "Saving…" : "Save"}
+      </button>
+      <button type="button" className="small" onClick={onDone}>
+        Cancel
+      </button>
+    </form>
   );
 }
 
@@ -453,7 +526,7 @@ function MachineSummary({ machine, providers }: { machine: FleetMachine; provide
             you={machine.you.models}
             detail={
               <>
-                {providers.length ? providers.map((provider) => provider.backend ?? providerName(provider)).join(", ") : "None found"}
+                {providers.length ? providers.map((provider) => provider.label || (provider.backend ?? providerName(provider))).join(", ") : "None found"}
                 {providers.length > 0 && !machine.servers.enabled && <span className="subtle"> · models can't be changed from here (agent-machine servers on)</span>}
               </>
             }
@@ -756,7 +829,7 @@ function MachineProviders({ machine, providers, kind, sub }: { machine: FleetMac
     const server = serverEntry(machine, item);
     const entries: ProviderEntry[] = instancesOf(item).map((provider) => ({
       value: `${item}/${provider.id}`,
-      label: provider.backend ?? `Port ${provider.port}`,
+      label: provider.label || (provider.backend ?? `Port ${provider.port}`),
       note: instanceNote(machine, provider),
       tone: answering(machine, provider) ? "good" : "idle",
     }));
@@ -838,7 +911,7 @@ function ProviderKind({ machine, providers, kind, chosen }: { machine: FleetMach
                 {instances.map((item, index) => (
                   <span key={item.id}>
                     {index > 0 && ", "}
-                    <Link to={providersPath(machine.id, kind, item.id)}>{item.backend ?? `port ${item.port}`}</Link>
+                    <Link to={providersPath(machine.id, kind, item.id)}>{item.label || (item.backend ?? `port ${item.port}`)}</Link>
                   </span>
                 ))}
                 .
@@ -1413,11 +1486,6 @@ export function LaunchForm({ machine, agents, onDone, initialAgent, fixedAgent }
     if (chose || typing || agent?.intercept || !available.length || available.includes(model)) return;
     setModel(preferredModel(available));
   }, [agent, available, model, typing, chose]);
-  const describe = (name: string) => {
-    const info = status.data?.backends[name];
-    // The provider by its own name: which model server it is (Ollama, llama.cpp, an API) is on its page, not here.
-    return info?.machine_name && info.machine_name !== name ? `${name} (on ${info.machine_name})` : name;
-  };
   const launch = useMutation({
     mutationFn: () => {
       const [visibility, team] = share.value.split(":");
@@ -1455,23 +1523,18 @@ export function LaunchForm({ machine, agents, onDone, initialAgent, fixedAgent }
           </label>
         )}
         {agent && !agent.intercept && backends.length > 0 && (
-          <label className="field">
-            Own provider
-            <select
-              value={backend}
-              onChange={(event) => {
-                setBackend(event.target.value);
-                setModel("");
-              }}
-            >
-              <option value="">Default: {agent.default_backend ? describe(agent.default_backend) : "none"}</option>
-              {backends.map((name) => (
-                <option key={name} value={name}>
-                  {describe(name)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <ProviderSelect
+            label="Provider"
+            names={backends}
+            value={backend}
+            preferred={agent.default_backend ?? undefined}
+            here={machine.id}
+            defaultLabel="The agent's default"
+            onChange={(name) => {
+              setBackend(name);
+              setModel("");
+            }}
+          />
         )}
         {agent?.subscription && (
           <label className="field span-2">

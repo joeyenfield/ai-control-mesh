@@ -949,6 +949,7 @@ ADMIN_ONLY = [
     (re.compile(r"POST"), re.compile(r"/api/containers")),
     (re.compile(r"PUT|DELETE"), re.compile(r"/api/containers/[^/]+")),
     (re.compile(r"POST"), re.compile(r"/api/machines/[^/]+/providers/adopt")),
+    (re.compile(r"PUT"), re.compile(r"/api/machines/[^/]+/providers/[^/]+/label")),
     (re.compile(r"POST|PUT|DELETE"), re.compile(r"/api/orgs(/.*)?")),
     (re.compile(r"POST|PUT|DELETE"), re.compile(r"/api/users(/.*)?")),
     # Legal holds (retention.py): the routes check which organization.

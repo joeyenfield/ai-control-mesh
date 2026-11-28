@@ -370,7 +370,7 @@ class Runtime:
             "default_backend": self.settings.default_backend if self.settings.default_backend in backends else None,
             # Each with the machine that runs it, by name, and its model server there ("ollama-11434"), for the console.
             "backends": {
-                name: {"type": backend.type, "shared": True} if shared_only is not None and shared_only(backend) else
+                name: {"type": backend.type, "shared": True, **({"label": backend.label} if backend.label else {})} if shared_only is not None and shared_only(backend) else
                 {**backend.public(), "machine_name": self._machine_name(backend.machine), "provider": provider_id(backend)}
                 for name, backend in backends.items()
             },

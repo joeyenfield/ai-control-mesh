@@ -4,6 +4,8 @@ Part of [Server (`server/agent_server/`)](README.md). What the server keeps, whe
 
 ## State
 
+API step 12 (`_backend_labels`) adds `backends.label`: a backend's display name (`Backend.label`, `config.backend_label`: one line, at most `LABEL_LIMIT` characters, None for none), set by `POST .../providers/adopt` or `PUT /api/machines/{id}/providers/{provider}/label` (`ADMIN_ONLY`, `visible()` for the tenant), kept through `update_network_config`, exported and imported with the backend, and served in `/api/status` (shared ones too). The backend's name stays its id; nothing routes by label.
+
 API step 11 adds `user_profiles` (`name`, optional contact `email`, with no row when unset), leaving the account identity/password rows and earlier migration steps intact. `UserStore` loads profiles alongside users and `write_directory` rewrites both in one transaction, preserving unchanged emails and deleting removed users' profiles. PostgreSQL username references are widened to 254 characters, including subscription ownership, usage, audit, request logs, holds and peer-code creators; SQLite already permits these lengths. The issuer's `ISSUER_READS` includes profiles. Contact updates never change the password-based account version.
 
 - `Fleet` receives the session store from `Runtime`. Launch replies must come from the

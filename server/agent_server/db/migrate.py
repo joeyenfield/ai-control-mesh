@@ -208,7 +208,12 @@ def _user_profiles(connection: Connection) -> None:
             connection.execute(text(f'ALTER TABLE "{API_SCHEMA}"."{table.name}" ALTER COLUMN "{column}" TYPE VARCHAR(254)'))
 
 
-API_STEPS: list[Step] = [_create(schema.api), _tenants, _provider_accounts, _access_log, _usage_limits, _scaling, _request_log, _api_providers, _peering, _request_costs, _user_profiles]
+def _backend_labels(connection: Connection) -> None:
+    """Step 12: a backend's display name, apart from the name that identifies it."""
+    _add_column(connection, schema.backends, "label", "VARCHAR(80)")
+
+
+API_STEPS: list[Step] = [_create(schema.api), _tenants, _provider_accounts, _access_log, _usage_limits, _scaling, _request_log, _api_providers, _peering, _request_costs, _user_profiles, _backend_labels]
 AUTH_STEPS: list[Step] = [_create(schema.auth)]
 
 # One lock id per component, so two processes starting at once don't both migrate.

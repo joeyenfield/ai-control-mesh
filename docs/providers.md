@@ -19,7 +19,7 @@ Start with [where providers come from](#where-providers-come-from) and [managing
 
 ## Where providers come from
 
-**Local providers only come from machines.** A machine's `agent-machine` finds the model servers running on it and reports them. On the machine's page, an admin turns one into a provider with **Add as a provider**. The new backend gets the machine's name (for Ollama) or `<machine>-<type>` (for the others), and the machine's id in its `machine` field. A machine can also run model servers in containers for the server (see [Containers machines run](#containers-machines-run)).
+**Local providers only come from machines.** A machine's `agent-machine` finds the model servers running on it and reports them. On the machine's page, an admin turns one into a provider with **Add as a provider**. The new backend gets the machine's name (for Ollama) or `<machine>-<type>` (for the others), and the machine's id in its `machine` field. That name is its id: `agent --backend`, sessions and request records use it, and it never changes. To tell providers apart, give each one a name people see (its `label`, up to 80 characters), such as `RTX 5090`. Do this when you add it, or later with **Name it** on its tab. The console shows that name wherever you pick a provider. A machine can also run model servers in containers for the server (see [Containers machines run](#containers-machines-run)).
 
 You can't add a local provider by URL: **Server settings** (and `PUT /api/config`) refuse a new local backend or a changed URL, and only keep or remove them. Everything but agents' traffic is done by a model server's machine, so the server must know which machine runs it.
 
