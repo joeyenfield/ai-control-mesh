@@ -66,6 +66,8 @@ android {
 dependencies {
     debugImplementation("androidx.car.app:app:1.4.0")
     debugImplementation("androidx.car.app:app-projected:1.4.0")
+    // The car's terminal view (TerminalWatcher) reads the console's viewer WebSocket.
+    debugImplementation("com.squareup.okhttp3:okhttp:4.12.0")
     testImplementation("junit:junit:4.13.2")
     add("testDebugImplementation", "org.json:json:20240303")
 }

@@ -217,12 +217,12 @@ sessions** in Android Auto's **Customize launcher**. Do all of this while parked
 In the car, choose a server to see its recent sessions, open first, with status, request
 count and model, refreshing every 15 seconds while the list is shown. Open means the
 session has not ended, not necessarily that the agent is working. Tapping a session reads
-its summary aloud; "play <server> on AI Control Mesh sessions" reads that server's open and
-ended counts. There is no terminal output, typing, prompt approval or launching from the
-car.
+its summary aloud and shows its terminal as the now-playing picture (the bottom of the
+agent's screen, watch only; read it while parked); "play <server> on AI Control Mesh sessions" reads that server's open and
+ended counts. There is no typing, prompt approval or launching from the car.
 
-It uses the phone's existing sign-in and the same session-sharing permissions. Renew
-expired sign-ins on the phone while parked. Your phone must be able to reach the server.
+It uses the phone's existing sign-in and the same session-sharing permissions. The car renews the
+sign-in itself; after 30 days unused, sign in on the phone again while parked. Your phone must be able to reach the server.
 Only Android Auto itself (checked by its signing certificate) can open the list. Release
 APKs do not contain the monitor. `android/README.md` covers building it and the
 template-based screens for Google's Desktop Head Unit.

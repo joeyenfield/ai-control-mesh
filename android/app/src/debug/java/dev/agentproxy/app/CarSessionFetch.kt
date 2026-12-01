@@ -26,7 +26,7 @@ private val apiBases = java.util.concurrent.ConcurrentHashMap<String, String>()
  * address names that API in its sign-in callbacks (`authIssuer`), as the console WebView uses them,
  * so take the first of the saved address and those callbacks' origins that holds a cookie.
  */
-private fun apiBase(server: Server): String {
+internal fun apiBase(server: Server): String {
     apiBases[server.url]?.takeIf { hasSignIn(it) }?.let { return it }
     if (hasSignIn(server.url)) return server.url.also { apiBases[server.url] = it }
     val candidates = runCatching { authIssuer(server.url)?.apis }.getOrNull().orEmpty()
@@ -83,7 +83,7 @@ private fun getSessions(api: String): SessionFetch? {
 }
 
 /** Renews the access cookie from the refresh cookie, as the console does. False when that sign-in is gone. */
-private fun renewSignIn(api: String): Boolean {
+internal fun renewSignIn(api: String): Boolean {
     val url = refreshUrl(api)
     if (CookieManager.getInstance().getCookie(url).isNullOrEmpty()) return false
     val connection = open(url)

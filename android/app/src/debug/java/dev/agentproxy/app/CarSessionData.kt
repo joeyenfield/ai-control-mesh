@@ -3,8 +3,9 @@ package dev.agentproxy.app
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Only metadata is projected: never session credentials, prompts or terminal output. */
+/** Session metadata for the car. The id is only used to open the session's terminal view, never shown. */
 internal data class CarSessionData(
+    val id: String,
     val client: String,
     val project: String,
     val model: String,
@@ -20,6 +21,7 @@ internal data class CarSessionData(
                 val item = array.getJSONObject(index)
                 val ended = !item.isNull("ended_at")
                 CarSessionData(
+                    id = text(item, "session_id").take(200),
                     client = text(item, "client").take(160).ifBlank { "Agent" },
                     project = text(item, "project").trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\').take(160),
                     model = text(item, "model").take(160),

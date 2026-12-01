@@ -19,4 +19,7 @@
     <string name="car_session_spoken">%1$s, %2$s. %3$s. %4$d requests.</string>
     <string name="car_model_spoken">Model %1$s.</string>
     <string name="car_no_project">no project</string>
+    <string name="car_terminal_connecting">Opening the terminal</string>
+    <string name="car_terminal_none">This session has no shared terminal you can watch.</string>
+    <string name="car_terminal_reconnecting">Reconnecting to the terminal</string>
 </resources>

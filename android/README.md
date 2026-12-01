@@ -105,13 +105,18 @@ there unless Play installed them. So the monitor is a media app, `CarMediaServic
 Choose a server to see its recent sessions, open first: agent and project, open/ended/error
 status, request count and model. **Open** means the session has not ended, not that the
 agent is currently generating. The list refreshes every 15 seconds while shown. Tapping a
-session reads its summary aloud (text-to-speech). "Hey Google, play <server name> on AI
-Control Mesh sessions" reads that server's open and ended counts. There are no terminals,
+session reads its summary aloud (text-to-speech) and shows its shared terminal as the
+now-playing picture: the bottom of the agent's screen, long lines wrapped, redrawn every
+two seconds while output arrives. It's watch-only, like a viewer in the console that may
+not type. A media app's artwork is the only picture Android Auto shows from a sideloaded
+app (maps draw on a surface that only Play-installed navigation apps get), so it's small:
+read it while parked. "Hey Google, play <server name> on AI
+Control Mesh sessions" reads that server's open and ended counts. There are no
 prompts, launch buttons or typing controls.
 
 The monitor reuses the phone's sign-in and the server's sharing permissions; only
-Android Auto itself, checked by its signing certificate, can open the list. An expired
-sign-in needs renewing on the phone while parked. The phone must still be able to reach
+Android Auto itself, checked by its signing certificate, can open the list. The car renews
+the sign-in itself, as the console does; after 30 days unused, sign in on the phone again while parked. The phone must still be able to reach
 your server (for example over Tailscale); Android Auto supplies no server access. Do
 setup while parked, never operate the phone while driving.
 

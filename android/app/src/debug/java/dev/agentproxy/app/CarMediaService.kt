@@ -1,6 +1,7 @@
 package dev.agentproxy.app
 
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -25,7 +26,10 @@ import java.util.concurrent.Executors
  * Android Auto lists sideloaded Car App Library apps in real cars only when Play installed
  * them, but it still lists sideloaded media apps once its developer setting Unknown sources is
  * on. So the same read-only monitor is offered as a browse tree: servers, then each server's
- * recent sessions. Playing a session reads its summary aloud; nothing else is played.
+ * recent sessions. Playing a session reads its summary aloud and shows its shared terminal as the
+ * now-playing artwork (TerminalWatcher, TerminalArt), redrawn every couple of seconds while it changes.
+ * Media artwork is the one picture Android Auto shows a sideloaded app; maps draw on a surface only
+ * Car App Library navigation apps get, which real cars hide unless Play installed them.
  */
 class CarMediaService : MediaBrowserService() {
     private val worker = Executors.newSingleThreadExecutor()
@@ -33,6 +37,13 @@ class CarMediaService : MediaBrowserService() {
     private val refreshes = mutableMapOf<String, Runnable>()
     // What each listed item says when played, filled as the tree is browsed.
     private val speech = mutableMapOf<String, Pair<String, String>>()
+    // Which session's terminal each listed session item opens.
+    private val terminals = mutableMapOf<String, Pair<Server, String>>()
+    private var watcher: TerminalWatcher? = null
+    private var nowTitle = ""
+    private var nowSubtitle = ""
+    private var art: Bitmap? = null
+    private var redrawPending = false
     private lateinit var session: MediaSession
     private lateinit var audio: AudioManager
     private var tts: TextToSpeech? = null
@@ -52,6 +63,7 @@ class CarMediaService : MediaBrowserService() {
     }
 
     override fun onDestroy() {
+        stopWatching()
         main.removeCallbacksAndMessages(null)
         worker.shutdownNow()
         tts?.shutdown()
@@ -142,6 +154,7 @@ class CarMediaService : MediaBrowserService() {
                 if (item.model.isBlank()) "" else " " + getString(R.string.car_model_spoken, item.model)
             val id = "$SESSION$index|${server.url}"
             speech[id] = title to spoken
+            if (item.id.isNotBlank()) terminals[id] = server to item.id else terminals.remove(id)
             items += MediaItem(MediaDescription.Builder().setMediaId(id).setTitle(title)
                 .setSubtitle(subtitle).build(), MediaItem.FLAG_PLAYABLE)
         }
@@ -171,10 +184,7 @@ class CarMediaService : MediaBrowserService() {
             })
             tts = created
         }
-        session.setMetadata(MediaMetadata.Builder()
-            .putString(MediaMetadata.METADATA_KEY_TITLE, item.first)
-            .putString(MediaMetadata.METADATA_KEY_ARTIST, getString(R.string.car_media_name))
-            .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, item.second).build())
+        if (watcher == null) publish(item.first, item.second, null)
         session.isActive = true
         session.setPlaybackState(state(PlaybackState.STATE_PLAYING))
         if (!ttsReady) {
@@ -189,7 +199,66 @@ class CarMediaService : MediaBrowserService() {
         pendingSpeech = null
         tts?.stop()
         audio.abandonAudioFocusRequest(focus)
-        session.setPlaybackState(state(PlaybackState.STATE_STOPPED))
+        // A terminal being watched stays on the now-playing screen after the summary is read.
+        if (watcher == null) session.setPlaybackState(state(PlaybackState.STATE_STOPPED))
+    }
+
+    private fun publish(title: String, subtitle: String, picture: Bitmap?) {
+        nowTitle = title
+        nowSubtitle = subtitle
+        session.setMetadata(MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, getString(R.string.car_media_name))
+            .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, subtitle)
+            .apply {
+                if (picture != null) {
+                    putBitmap(MediaMetadata.METADATA_KEY_ART, picture)
+                    putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, picture)
+                }
+            }.build())
+    }
+
+    /** Shows this session's terminal as the artwork until stopped or another session is played. */
+    private fun watch(server: Server, sessionId: String, title: String, subtitle: String) {
+        stopWatching()
+        art = TerminalArt.message(getString(R.string.car_terminal_connecting))
+        publish(title, subtitle, art)
+        session.isActive = true
+        session.setPlaybackState(state(PlaybackState.STATE_PLAYING))
+        lateinit var created: TerminalWatcher
+        created = TerminalWatcher(server, sessionId) { change -> main.post { changed(created, change) } }
+        watcher = created
+        created.start()
+    }
+
+    private fun changed(source: TerminalWatcher, change: TerminalWatcher.State) {
+        if (watcher !== source) return
+        when (change) {
+            is TerminalWatcher.State.Connecting -> {}
+            is TerminalWatcher.State.Problem -> {
+                art = TerminalArt.message(getString(change.message))
+                publish(nowTitle, nowSubtitle, art)
+            }
+            is TerminalWatcher.State.Updated -> if (!redrawPending) {
+                // Output arrives in bursts: draw at most every REDRAW_MS, with what's there by then.
+                redrawPending = true
+                main.postDelayed({ redraw(source) }, REDRAW_MS)
+            }
+        }
+    }
+
+    private fun redraw(source: TerminalWatcher) {
+        redrawPending = false
+        if (watcher !== source) return
+        art = synchronized(source.screen) { TerminalArt.render(source.screen) }
+        publish(nowTitle, nowSubtitle, art)
+    }
+
+    private fun stopWatching() {
+        watcher?.stop()
+        watcher = null
+        art = null
+        redrawPending = false
     }
 
     private fun state(value: Int) = PlaybackState.Builder()
@@ -200,7 +269,10 @@ class CarMediaService : MediaBrowserService() {
 
     private inner class Callbacks : MediaSession.Callback() {
         override fun onPlayFromMediaId(mediaId: String?, extras: Bundle?) {
-            speech[mediaId]?.let(::speak)
+            val item = speech[mediaId] ?: return
+            val terminal = terminals[mediaId]
+            if (terminal != null) watch(terminal.first, terminal.second, item.first, item.second) else stopWatching()
+            speak(item)
         }
 
         override fun onPlay() {
@@ -230,8 +302,8 @@ class CarMediaService : MediaBrowserService() {
             }
         }
 
-        override fun onPause() = stopSpeaking()
-        override fun onStop() = stopSpeaking()
+        override fun onPause() { stopWatching(); stopSpeaking() }
+        override fun onStop() { stopWatching(); stopSpeaking() }
     }
 
     private companion object {
@@ -246,6 +318,7 @@ class CarMediaService : MediaBrowserService() {
         const val MAX_SERVERS = 6
         const val MAX_SESSIONS = 8
         const val REFRESH_MS = 15_000L
+        const val REDRAW_MS = 2_000L
         const val AUTO_PACKAGE = "com.google.android.projection.gearhead"
         // Android Auto's release signing certificate (SHA-256), as in CarSessionsService.
         val AUTO_CERT: ByteArray = "fdb00c43dbde8b51cb312aa81d3b5fa17713adb94b28f598d77f8eb89daceedf"
