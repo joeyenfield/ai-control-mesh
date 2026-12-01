@@ -14,4 +14,9 @@
     <string name="car_ended">Ended</string>
     <string name="car_error">Ended with error</string>
     <string name="car_session_status">%1$s - Requests: %2$d</string>
+    <string name="car_media_name">AI Control Mesh sessions</string>
+    <string name="car_media_hint">Choose a server, then a session to hear its status.</string>
+    <string name="car_session_spoken">%1$s, %2$s. %3$s. %4$d requests.</string>
+    <string name="car_model_spoken">Model %1$s.</string>
+    <string name="car_no_project">no project</string>
 </resources>

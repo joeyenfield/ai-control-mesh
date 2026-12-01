@@ -19,7 +19,7 @@ flowchart LR
 - Archives and Linux packages are written in Go (execute bits survive NTFS). A missing external tool (wix, pkgbuild, a JDK or Android SDK) skips its format with a note.
 - The wheel is written in Go from `python/pyproject.toml`, with `_version.py` stamped in. It is skipped when the version isn't PEP 440.
 - Flags: `-version`, `-root`, `-out`, `-only`, `-packages`, `-android`, `-python`, `-print-version` (used by the build scripts).
-- The APK is a release build only when `android/keystore.properties` exists, else a debug build (which carries the Android Auto service); see `.context/android.md`.
+- The APK is a release build only when `android/keystore.properties` exists, else a debug build (which carries the Android Auto media monitor); see `.context/android.md`. Jenkins builds the debug APK (CI has no keystore), runs `testDebugUnitTest`, and fails the Android stage if the APK's manifest lacks `CarMediaService`, since the site's download is that APK.
 
 ## Handing out and installing
 

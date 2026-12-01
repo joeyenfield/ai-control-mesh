@@ -25,6 +25,10 @@ android {
         targetSdk = 35
         versionCode = appVersionCode
         versionName = appVersion
+        // The debug car template service (CarSessionsService) is for the Desktop Head Unit only;
+        // real cars use the media service (CarMediaService). -PcarTemplates=true turns it on.
+        manifestPlaceholders["carTemplates"] =
+            ((findProperty("carTemplates") as String?)?.toBoolean() ?: false).toString()
     }
 
     buildTypes {

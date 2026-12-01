@@ -268,6 +268,8 @@ pre code { font-size: inherit; }
 .any-grid a { font-size: 12px; margin-top: auto; color: var(--mint); min-height: 44px; display: inline-flex; align-items: center; }
 .any-grid .run-kind { font: 10px/1.6 var(--mono); letter-spacing: .07em; color: var(--lavender); margin-bottom: 10px; }
 .android-card { border-top-color: var(--mint) !important; }
+.any-grid .android-download { margin-top: auto; font-weight: 600; }
+.any-grid .android-download + a { margin-top: 0; }
 /* Where it runs: the four ways to add a machine. */
 .runs-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
 .runs-grid article { display: flex; flex-direction: column; align-items: flex-start; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }

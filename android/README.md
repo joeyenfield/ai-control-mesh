@@ -7,7 +7,7 @@ agent's screen, answer its prompts, start agents on your machines, and see the t
 It's a native shell around the console (`../ui`): the console is built for phones, so
 every improvement there shows up in the app, with no second UI to maintain.
 
-Debug builds also include a private Android Auto session monitor; see below.
+Debug builds also include a private Android Auto session monitor, with no Play Store needed; see below.
 
 - **Your servers.** Add a server by its address (`http://192.168.1.10:9999`, a Tailscale
   name, or HTTPS). The app checks it's an agent-server before saving it, and shows
@@ -82,73 +82,61 @@ then `./gradlew assembleRelease`.
 Debug builds allow `chrome://inspect` on the console's WebView, which helps when a page
 looks different on the phone.
 
-## Private Android Auto experiment
+## Private Android Auto monitor
 
-Only `assembleDebug` includes the car app. Release builds have no car service or car
-library. This is a private development experiment, not navigation and not eligible
-for Play distribution as a navigation app. Its debug manifest uses the navigation
-category solely so an Android Auto development host can discover it; a particular
-host may still refuse it.
+Only `assembleDebug` includes the car monitor; release builds have no car service or car
+library. It needs no Play Store, Play signing or Google account: the debug key Gradle
+makes on your computer signs it, and you install it yourself.
 
-Add your servers and sign in in the phone app while parked. Connect a development host and
-open **AI Control Mesh (private test)**. The picker shows the first six saved servers.
-Choose a server to see up to five recent
-sessions, with open sessions first: agent, project name, model, open/ended/error status
-and request count. **Open** means the session has not ended, not that the agent is
-currently generating. It refreshes every 15 seconds while visible, or with **Refresh**.
-There are no terminals, prompts, launch buttons or typing controls.
+In a real car, Android Auto lists a sideloaded app only if it is a **media app** and its
+developer setting **Unknown sources** is on. Car App Library (template) apps are hidden
+there unless Play installed them. So the monitor is a media app, `CarMediaService`:
 
-The monitor reuses the phone's sign-in and the server's sharing permissions. An expired
-sign-in needs renewing on the phone while parked. The phone must still be able to
-reach your server (for example over Tailscale); Android Auto supplies no server access.
-Do setup and testing while parked, never operate the phone while driving.
+1. Build and install: `./gradlew assembleDebug`, then
+   `adb install -r app/build/outputs/apk/debug/app-debug.apk` (or copy the APK to the
+   phone and open it). Updating in place keeps your servers and sign-ins.
+2. In the phone app, add your servers and sign in.
+3. In Android Auto's settings on the phone (Settings, Connected devices, Android Auto),
+   tap **Version** ten times to turn on developer mode. From the menu, open
+   **Developer settings** and turn on **Unknown sources**.
+4. In Android Auto's **Customize launcher**, tick **AI Control Mesh sessions**.
+5. Reconnect to the car. The app is in the launcher with the other media apps.
 
-For development, enable Android Auto developer mode and test using Google's
-[Desktop Head Unit](https://developer.android.com/training/cars/testing/dhu):
-install the debug APK on a phone, start Android Auto's head unit server, run
-`adb forward tcp:5277 tcp:5277`, then run the SDK's `desktop-head-unit.exe`.
-No device or head-unit validation is implied by a successful Gradle build.
+Choose a server to see its recent sessions, open first: agent and project, open/ended/error
+status, request count and model. **Open** means the session has not ended, not that the
+agent is currently generating. The list refreshes every 15 seconds while shown. Tapping a
+session reads its summary aloud (text-to-speech). "Hey Google, play <server name> on AI
+Control Mesh sessions" reads that server's open and ended counts. There are no terminals,
+prompts, launch buttons or typing controls.
 
-If the app is missing from the Android Auto launcher:
+The monitor reuses the phone's sign-in and the server's sharing permissions; only
+Android Auto itself, checked by its signing certificate, can open the list. An expired
+sign-in needs renewing on the phone while parked. The phone must still be able to reach
+your server (for example over Tailscale); Android Auto supplies no server access. Do
+setup while parked, never operate the phone while driving.
 
-- Check the installed variant: only `app-debug.apk` contains `CarSessionsService`.
-  A release APK cannot appear, even with developer mode enabled. The distribution
+If it is missing from the car's launcher:
+
+- Check the installed variant: only `app-debug.apk` has the monitor. The distribution
   builder chooses release when `android/keystore.properties` exists, debug otherwise.
-- **Unknown sources alone does not enable sideloaded Car App Library apps in real vehicles.**
-  Google's [testing requirements](https://developer.android.com/training/cars/testing#test-in-real-vehicles)
-  require a trusted installation source for those apps, such as Play Internal App
-  Sharing or an Internal Test Track. This monitor uses that library. The navigation
-  category alone does not bypass host discovery or make it eligible for publication.
-- Use the Desktop Head Unit to investigate the private experiment. If it still fails,
-  capture `adb logcat` while connecting and opening the app; distinguish host discovery
-  or authorization failures from a `CarSessionsService` exception. An empty session
-  list or sign-in error after opening is a separate server-access issue.
+- Check **Unknown sources** is still on (Android Auto updates can reset developer
+  settings), and the app is ticked in **Customize launcher**. Disconnect and reconnect.
+- Capture `adb logcat | grep -iE "CarMedia|gearhead|MediaBrowser"` while connecting.
+  `Refused media browser client` means something other than Android Auto tried to read it.
 
-### Unofficial real-car testing without Play uploads
+### Template screens for the Desktop Head Unit
 
-These are reported workarounds, not validated on this app or guaranteed across phones:
+The earlier Car App Library screens (`CarSessionsService`) are still in the source, but
+turned off: real cars hide sideloaded template apps. Build with
+`./gradlew assembleDebug -PcarTemplates=true` to turn them on, and try them on Google's
+[Desktop Head Unit](https://developer.android.com/training/cars/testing/dhu): start
+Android Auto's head unit server on the phone, run `adb forward tcp:5277 tcp:5277`, then
+run the SDK's `desktop-head-unit`. The service registers in the navigation category only
+so a development host discovers it; it is not navigation.
 
-- [KingInstaller](https://github.com/fcaronte/KingInstaller) installs the original APK
-  through the system installer with Play Store installer metadata. Try its classic
-  method first, then its Shizuku method if necessary. The
-  [allEQ developer reports real-car success](https://github.com/omixin/allEQ#alleq-does-not-show-up-in-the-car)
-  with its Car App Library screen on Android Auto 18. Download this project's debug
-  APK, select it in KingInstaller, then check Android Auto's Customize launcher.
-  Install each update the same way; ordinary browser/ADB installation can replace
-  the installer metadata. Try updating in place first to preserve servers and cookies.
-- KingInstaller's diagnostics should show the system Package Installer as requester
-  and Play Store as installer. Its current README describes vendor restrictions,
-  including cases on Xiaomi/POCO/Redmi where non-root Shizuku is insufficient.
-- AAWireless developer mode is another
-  [reported real-car route](https://github.com/AndreyPavlenko/Fermata/issues/846), with
-  passthrough disabled. That investigation tested projection apps; applicability to
-  this monitor still needs device testing. Google can change host validation remotely.
-- A plain `adb install -i com.android.vending` is not equivalent: Android Auto can
-  check the initiating installer too. Do not treat the displayed installer alone
-  as proof of acceptance. Capture host logs if the app remains missing.
-
-Run parser tests with `.\gradlew.bat testDebugUnitTest`; run Android lint with
-`.\gradlew.bat lintDebug`.
+Run parser tests with `./gradlew testDebugUnitTest` (`.\gradlew.bat` on Windows); run
+Android lint with `./gradlew lintDebug`. Gradle needs a full JDK 17 or 21 (with `javac`),
+not only a JRE.
 
 ## Layout
 
@@ -159,6 +147,6 @@ app/src/main/java/dev/agentproxy/app/
   Servers.kt           the stored servers, and checking an address is an agent-server (and its version)
   Insets.kt            keeping content clear of the system bars (Android 15 draws edge to edge)
 app/src/main/res/      layouts, the console's colours (light and dark), the network security config
-app/src/debug/        private Android Auto service, session metadata parser, manifest and resources
+app/src/debug/        private Android Auto media service, template service, session fetch and parser, manifest, resources
 app/src/testDebug/    car session parser tests
 ```

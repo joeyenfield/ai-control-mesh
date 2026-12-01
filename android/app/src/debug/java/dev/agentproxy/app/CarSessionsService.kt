@@ -3,8 +3,6 @@ package dev.agentproxy.app
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
-import android.webkit.CookieManager
 import androidx.car.app.CarAppService
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
@@ -19,11 +17,6 @@ import androidx.car.app.model.Template
 import androidx.car.app.validation.HostValidator
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
-import org.json.JSONException
-import java.io.ByteArrayOutputStream
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.Executors
 
 /** Private debug build only. The release manifest and APK contain no car service. */
@@ -131,45 +124,11 @@ private class CarSessionsScreen(context: CarContext, private val server: Server)
         pending = true
         val requestGeneration = generation
         // Read cookies on the main thread and only for this exact API URL.
-        val url = "${server.url}/api/sessions"
-        val cookie = CookieManager.getInstance().getCookie(url)
+        val cookie = sessionCookie(server)
         worker.execute {
-            var result: List<CarSessionData>? = null
-            var failure: Int? = null
-            try {
-                val connection = URL(url).openConnection() as HttpURLConnection
-                try {
-                    connection.connectTimeout = 4000
-                    connection.readTimeout = 4000
-                    // Never forward the WebView's sign-in to a redirect destination.
-                    connection.instanceFollowRedirects = false
-                    connection.setRequestProperty("Accept", "application/json")
-                    if (cookie != null) connection.setRequestProperty("Cookie", cookie)
-                    when (connection.responseCode) {
-                        200 -> result = connection.inputStream.use { input ->
-                            val body = ByteArrayOutputStream()
-                            val buffer = ByteArray(8192)
-                            while (true) {
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                if (body.size() + count > 2_000_000) throw IOException("Session response too large")
-                                body.write(buffer, 0, count)
-                            }
-                            CarSessionData.parse(body.toString("UTF-8"))
-                        }
-                        401, 403 -> failure = R.string.car_sign_in
-                        else -> throw IOException("Session HTTP status ${connection.responseCode}")
-                    }
-                } finally {
-                    connection.disconnect()
-                }
-            } catch (exception: IOException) {
-                Log.w("CarSessions", "Session request failed", exception)
-                failure = R.string.car_failed
-            } catch (exception: JSONException) {
-                Log.w("CarSessions", "Invalid session response", exception)
-                failure = R.string.car_bad_response
-            }
+            val fetched = fetchSessions(server, cookie)
+            val result = (fetched as? SessionFetch.Loaded)?.sessions
+            val failure = (fetched as? SessionFetch.Failed)?.message
             main.post {
                 pending = false
                 if (active && generation == requestGeneration) {

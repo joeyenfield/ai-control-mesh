@@ -7,12 +7,29 @@
         <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="1" />
         <service
             android:name=".CarSessionsService"
+            android:enabled="${carTemplates}"
             android:exported="true"
             android:label="@string/car_app_name">
             <intent-filter>
                 <action android:name="androidx.car.app.CarAppService" />
-                <!-- Host discovery for private testing only, not a navigation product. -->
+                <!-- Host discovery for private testing only, not a navigation product. Off unless
+                     built with -PcarTemplates=true: real cars hide sideloaded template apps. -->
                 <category android:name="androidx.car.app.category.NAVIGATION" />
+            </intent-filter>
+        </service>
+        <!-- The same monitor as a media app: real cars list sideloaded media apps once Android
+             Auto's developer setting Unknown sources is on, unlike Car App Library apps. -->
+        <service
+            android:name=".CarMediaService"
+            android:exported="true"
+            android:label="@string/car_media_name">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+            <!-- Voice: "play <server> on AI Control Mesh sessions" (onPlayFromSearch). -->
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </service>
     </application>

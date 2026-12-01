@@ -208,21 +208,21 @@ The app (`android/`) keeps a list of your agent-servers and opens each one's con
 
 Building it is in `android/README.md`.
 
-**Private Android Auto experiment.** Debug APKs include **AI Control Mesh (private test)** in Android Auto development
-hosts. Add servers and sign in on the phone while parked, then select a server in the
-car app. It shows up to five recent visible sessions, open first, with status, model
-and request counts, refreshing every 15 seconds while visible. Open means the session
-has not ended, not necessarily that the agent is working. There is no terminal output,
-typing, prompt approval or launching from the car.
+**Private Android Auto monitor.** Debug APKs include **AI Control Mesh sessions**, an
+Android Auto media app, with no Play Store or Google signing involved. On the phone, open
+Android Auto's settings, tap **Version** ten times to turn on developer mode, then in the
+menu's **Developer settings** turn on **Unknown sources**. Then add **AI Control Mesh
+sessions** in Android Auto's **Customize launcher**. Do all of this while parked.
+
+In the car, choose a server to see its recent sessions, open first, with status, request
+count and model, refreshing every 15 seconds while the list is shown. Open means the
+session has not ended, not necessarily that the agent is working. Tapping a session reads
+its summary aloud; "play <server> on AI Control Mesh sessions" reads that server's open and
+ended counts. There is no terminal output, typing, prompt approval or launching from the
+car.
 
 It uses the phone's existing sign-in and the same session-sharing permissions. Renew
 expired sign-ins on the phone while parked. Your phone must be able to reach the server.
-Release APKs do not contain this experiment. The debug navigation category is a
-development discovery workaround, not navigation functionality or Play eligibility.
-Hosts can still refuse it. Android Auto's **Unknown sources** option alone does not enable
-sideloaded Car App Library apps in real vehicles; Google's
-[testing requirements](https://developer.android.com/training/cars/testing#test-in-real-vehicles)
-require a trusted installation source for supported testing, such as Play Internal App Sharing or an Internal
-Test Track. Use the Desktop Head Unit for this private experiment; see
-`android/README.md` for setup, launcher troubleshooting and reported unofficial
-real-car testing workarounds that have not yet been validated on this app.
+Only Android Auto itself (checked by its signing certificate) can open the list. Release
+APKs do not contain the monitor. `android/README.md` covers building it and the
+template-based screens for Google's Desktop Head Unit.

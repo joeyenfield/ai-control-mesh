@@ -5,7 +5,7 @@ A thin native shell, package `dev.agentproxy.app`: a list of agent-servers, and 
 ## Design rules
 
 - Keep it thin. A new feature goes into the console (`ui/`), not here.
-- Release has no libraries. Debug alone uses AndroidX Car App Library for car-host templates; activities still extend `android.app.Activity` and JSON is `org.json`.
+- Release has no libraries. Debug alone uses AndroidX Car App Library for the (default-off) car templates; the car media service is platform-only. Activities still extend `android.app.Activity` and JSON is `org.json`.
 - Sign-in uses OIDC access/refresh cookies in the WebView; legacy pairing no longer authenticates. The app stores only names and URLs.
 
 ## Parts
@@ -19,7 +19,7 @@ A thin native shell, package `dev.agentproxy.app`: a list of agent-servers, and 
 | `AgentNotifications.kt` | `window.AgentProxyNotifications`, the console's Notification API in the app (below), and `isConsolePath()`. |
 | `CrashLog.kt` | `AgentProxyApp` installs an uncaught-exception handler. `CrashLog` keeps the recent app steps, Java exceptions and WebView renderer exits in a capped private file. It delegates to Android's original crash handler afterward. |
 | `Insets.kt` | `padForSystemBars()` for edge-to-edge drawing (bars, cutout, IME). |
-| `src/debug/`: `CarSessionsService`, `CarSessionData` | Debug only: the Android Auto session monitor (below). |
+| `src/debug/`: `CarMediaService`, `CarSessionsService`, `CarSessionFetch.kt`, `CarSessionData` | Debug only: the Android Auto session monitor (below). |
 
 ## WebView behaviour (`ConsoleActivity.kt`)
 
@@ -36,11 +36,13 @@ A thin native shell, package `dev.agentproxy.app`: a list of agent-servers, and 
 
 ## Security and build
 
-- `src/debug/` owns the private Android Auto experiment: `CarSessionsService`, `CarSessionData`, car resources and manifest. None are in release APKs. The navigation category is only a development discovery workaround: this is not navigation or a store-eligible driving app.
-- The car host must match the Android Auto release package and signing certificate (from AndroidX's host allowlist). The car UI shows up to six saved servers and five recent sessions (open first), status, model and request count; polls only while visible, every 15 seconds. No terminal output, input, launches or mutations. Session ids are not displayed.
-- `GET /api/sessions` uses the WebView's cookie for the exact URL, without following redirects or persisting another credential. Server-side sharing still applies. Errors clear old data and tell the user to reconnect or sign in on the phone while parked. Requests are bounded to 2 MB. Start/stop generations discard late results.
-- `testDebugUnitTest` runs `CarSessionDataTest` (`src/testDebug/`: parsing, open/recent sorting, null fields and failed exits) and `ConsoleNavigationTest` and `AgentNotificationsTest` (`src/test/`, every variant). Car-host interaction needs a phone and the Android Auto Desktop Head Unit; do not treat an APK build as an on-car test.
-- Android Auto's Unknown sources option alone does not enable sideloaded Car App Library apps in real vehicles; Google's supported route requires a trusted installation source there (Play Internal App Sharing or an Internal Test Track). Use the Desktop Head Unit for this private experiment. `android/README.md` also covers reported unofficial KingInstaller/Shizuku and AAWireless routes, not yet validated on this app. A navigation category does not bypass host discovery. `tools/dist` chooses release when `android/keystore.properties` exists, so those distributed APKs contain no car service.
+- `src/debug/` owns the private Android Auto monitor: `CarMediaService`, `CarSessionsService`, `CarSessionFetch.kt`, `CarSessionData`, car resources and manifest. None are in release APKs. It is personal and sideloaded, never Play-distributed.
+- Real cars hide sideloaded Car App Library apps (Google requires a trusted installer such as Play), but Android Auto's developer setting Unknown sources still lists sideloaded media apps. So the monitor real cars see is `CarMediaService`, a platform `MediaBrowserService` (no library): root lists up to six saved servers (browsable); a server lists an overview item and up to eight recent sessions (open first, title agent and project, subtitle status, request count and model) as playable items. Playing one reads it aloud with `TextToSpeech` through a `MediaSession` (transient ducking audio focus); `onPlayFromSearch` reads the matching server's (by name, else the first) open and ended counts. It returns no root for `EXTRA_RECENT` (nothing to resume). While a server's list is subscribed it re-notifies every 15 seconds; with no subscriber the chain stops. No terminal output, input, launches or mutations. Session ids are not displayed.
+- `onGetRoot` accepts only this app's uid or `com.google.android.projection.gearhead` whose uid owns that package and whose signing certificate matches Android Auto's release SHA-256 (the same one `CarSessionsService`'s `HostValidator` uses); any other media browser gets no root, so it cannot read session metadata.
+- `CarSessionsService` (templates: six servers, five sessions, refresh action) is disabled by default through the `carTemplates` manifest placeholder, so its presence can't make Android Auto treat the package as a gated template app; `-PcarTemplates=true` enables it for the Desktop Head Unit. Its navigation category is only a development discovery workaround.
+- `CarSessionFetch.kt` (`fetchSessions`, `sessionCookie`), shared by both: `GET /api/sessions` uses the WebView's cookie for the exact URL, without following redirects or persisting another credential. Server-side sharing still applies. Errors replace the list with a message telling the user to reconnect or sign in on the phone while parked. Requests are bounded to 2 MB. The template screen's start/stop generations discard late results.
+- `testDebugUnitTest` runs `CarSessionDataTest` (`src/testDebug/`: parsing, open/recent sorting, null fields and failed exits) and `ConsoleNavigationTest` and `AgentNotificationsTest` (`src/test/`, every variant). Car-host interaction needs a phone with Android Auto (a car or the Desktop Head Unit); do not treat an APK build as an on-car test.
+- `tools/dist` chooses release when `android/keystore.properties` exists, so those distributed APKs contain no car service; personal car use installs `assembleDebug`.
 
 - Only the `INTERNET`, `ACCESS_NETWORK_STATE` and `POST_NOTIFICATIONS` permissions (the WebView needs the second for `navigator.onLine` and the online/offline events the console reconnects on; the third is asked for only when notifications are turned on); `allowBackup=false`, and the data extraction rules exclude everything. `network_security_config.xml` allows cleartext (LAN, Tailscale) and trusts system and user CAs.
 - AGP 8.9, Kotlin 2.1, JDK 17, compile and target SDK 35, min SDK 29. The version comes from `-PappVersion`, else `../VERSION`; `versionCode = major*10000 + minor*100 + patch`. Release builds are minified and signed from `keystore.properties` (gitignored).
