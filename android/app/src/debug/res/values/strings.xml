@@ -22,4 +22,15 @@
     <string name="car_terminal_connecting">Opening the terminal</string>
     <string name="car_terminal_none">This session has no shared terminal you can watch.</string>
     <string name="car_terminal_reconnecting">Reconnecting to the terminal</string>
+    <string name="car_alerts_channel">Agents waiting (car)</string>
+    <string name="car_watch_channel">Watching agents in the car</string>
+    <string name="car_watching">Watching your agents while you drive</string>
+    <string name="car_you">You</string>
+    <string name="car_agent_on">%1$s on %2$s</string>
+    <string name="car_asks">It\'s asking you something.</string>
+    <string name="car_done">It\'s done for now and waiting for you.</string>
+    <string name="car_reply">Reply</string>
+    <string name="car_mark_read">Mark as read</string>
+    <string name="car_reply_failed">Not sent: %1$s</string>
+    <string name="car_notifications_off">Turn on notifications for AI Control Mesh on the phone to hear agents\' questions here.</string>
 </resources>

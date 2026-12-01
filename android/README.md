@@ -112,7 +112,23 @@ not type. A media app's artwork is the only picture Android Auto shows from a si
 app (maps draw on a surface that only Play-installed navigation apps get), so it's small:
 read it while parked. "Hey Google, play <server name> on AI
 Control Mesh sessions" reads that server's open and ended counts. There are no
-prompts, launch buttons or typing controls.
+launch buttons or keyboard; typing is the voice reply below.
+
+**Answer agents by voice.** Once you open AI Control Mesh sessions in the car, the app
+watches your saved servers for the rest of the drive (a silent "Watching your agents"
+notification on the phone; it stops when the car disconnects). When an agent asks
+something, or finishes and waits for you, Android Auto announces it as a message:
+"Claude Code on laptop: Do you want to make this edit?". Choose **Reply** and dictate;
+Android Auto reads your reply back before sending it, and the app types it into that
+agent's terminal followed by Enter. A lone number ("two", "option 2") presses that key
+instead, which is how agents' numbered choices answer. **Mark as read** silences that wait.
+Reply only appears for sessions you may type into, and the server checks that again when
+it arrives. If the reply can't be delivered, a message says why.
+
+- Turn on notifications for the app (the root of the car app says so when they're off).
+- Android 12 and later only let the app keep watching after you switch the car to another
+  media app (music) if its battery use is **Unrestricted** (Settings, Apps, AI Control
+  Mesh, Battery). Otherwise it watches while AI Control Mesh sessions is open in the car.
 
 The monitor reuses the phone's sign-in and the server's sharing permissions; only
 Android Auto itself, checked by its signing certificate, can open the list. The car renews

@@ -219,7 +219,12 @@ count and model, refreshing every 15 seconds while the list is shown. Open means
 session has not ended, not necessarily that the agent is working. Tapping a session reads
 its summary aloud and shows its terminal as the now-playing picture (the bottom of the
 agent's screen, watch only; read it while parked); "play <server> on AI Control Mesh sessions" reads that server's open and
-ended counts. There is no typing, prompt approval or launching from the car.
+ended counts. When an agent asks something or finishes, Android Auto announces it as a message you can
+answer: choose **Reply** and dictate, and it's typed into that agent's terminal (a lone
+number presses that key, for numbered choices). Reply appears only for sessions you may
+type into. The app watches while the car is connected once you've opened the monitor;
+with notifications on, and on Android 12+ with the app's battery use set to Unrestricted,
+it keeps watching while another media app plays. There is no launching from the car.
 
 It uses the phone's existing sign-in and the same session-sharing permissions. The car renews the
 sign-in itself; after 30 days unused, sign in on the phone again while parked. Your phone must be able to reach the server.

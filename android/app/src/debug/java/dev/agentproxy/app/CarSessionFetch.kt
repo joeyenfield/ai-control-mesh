@@ -67,6 +67,32 @@ internal fun fetchSessions(server: Server): SessionFetch {
     }
 }
 
+/**
+ * Any signed-in GET on the server's API (path starts with /api/), renewing the sign-in once as
+ * [fetchSessions] does. Returns the API it used and the body, or null when the phone isn't signed in.
+ * Blocking; throws IOException on network and server errors.
+ */
+internal fun getSignedIn(server: Server, path: String): Pair<String, String>? {
+    val api = apiBase(server)
+    getBody(api + path)?.let { return api to it }
+    if (!renewSignIn(api)) return null
+    return getBody(api + path)?.let { api to it }
+}
+
+private fun getBody(url: String): String? {
+    val connection = open(url)
+    try {
+        connection.setRequestProperty("Accept", "application/json")
+        return when (connection.responseCode) {
+            200 -> readBounded(connection)
+            401, 403 -> null
+            else -> throw IOException("HTTP status ${connection.responseCode}")
+        }
+    } finally {
+        connection.disconnect()
+    }
+}
+
 /** The sessions, or null when the server wants a (renewed) sign-in. */
 private fun getSessions(api: String): SessionFetch? {
     val connection = open(sessionsUrl(api))

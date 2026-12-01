@@ -2,4 +2,5 @@
 <automotiveApp>
     <uses name="template" />
     <uses name="media" />
+    <uses name="notification" />
 </automotiveApp>

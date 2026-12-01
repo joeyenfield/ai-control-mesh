@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Watching for agents that wait, for the rest of a drive (CarAlertService). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <application>
         <meta-data
             android:name="com.google.android.gms.car.application"
@@ -32,5 +35,15 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </service>
+        <service
+            android:name=".CarAlertService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="While the phone is connected to Android Auto, checks the user's own agent-servers for coding agents waiting for an answer, and posts them as car messages the user can reply to by voice." />
+        </service>
+        <!-- Reply and Mark as read on the car messages; only this app's own PendingIntents reach it. -->
+        <receiver android:name=".CarReplyReceiver" android:exported="false" />
     </application>
 </manifest>

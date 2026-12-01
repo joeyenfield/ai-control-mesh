@@ -44,6 +44,8 @@ class CarMediaService : MediaBrowserService() {
     private var nowSubtitle = ""
     private var art: Bitmap? = null
     private var redrawPending = false
+    // Watching for waiting agents here, when Android won't let CarAlertService run on its own.
+    private var poller: AttentionPoller? = null
     private lateinit var session: MediaSession
     private lateinit var audio: AudioManager
     private var tts: TextToSpeech? = null
@@ -60,9 +62,13 @@ class CarMediaService : MediaBrowserService() {
             setPlaybackState(state(PlaybackState.STATE_STOPPED))
         }
         sessionToken = session.sessionToken
+        // Android Auto binds this service when the car opens the app: from then on, watch for agents
+        // waiting for an answer, for the rest of the drive if Android allows a foreground service.
+        if (!CarAlerts.start(this)) poller = AttentionPoller(this).also { it.start() }
     }
 
     override fun onDestroy() {
+        poller?.stop()
         stopWatching()
         main.removeCallbacksAndMessages(null)
         worker.shutdownNow()
@@ -93,11 +99,13 @@ class CarMediaService : MediaBrowserService() {
                 result.sendResult(mutableListOf(message(SETUP, getString(R.string.car_setup))))
                 return
             }
-            result.sendResult(servers.take(MAX_SERVERS).mapTo(mutableListOf()) { server ->
+            val items = servers.take(MAX_SERVERS).mapTo(mutableListOf()) { server ->
                 MediaItem(MediaDescription.Builder().setMediaId(SERVER + server.url)
                     .setTitle(server.name.take(64)).setSubtitle(server.host.take(64)).build(),
                     MediaItem.FLAG_BROWSABLE)
-            })
+            }
+            if (!CarAlerts.enabled(this)) items.add(0, message(NOTIFICATIONS, getString(R.string.car_notifications_off)))
+            result.sendResult(items)
             return
         }
         val server = servers.firstOrNull { SERVER + it.url == parentId }
@@ -315,6 +323,7 @@ class CarMediaService : MediaBrowserService() {
         const val ERROR = "error|"
         const val EMPTY = "empty|"
         const val SETUP = "setup"
+        const val NOTIFICATIONS = "notifications"
         const val MAX_SERVERS = 6
         const val MAX_SESSIONS = 8
         const val REFRESH_MS = 15_000L
