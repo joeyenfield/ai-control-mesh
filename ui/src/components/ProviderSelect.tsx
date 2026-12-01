@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Backend, BackendModels } from "../api";
 import { useModels, useStatus } from "../hooks";
 import { isHosted, providerLabel } from "../routes";
@@ -85,8 +86,18 @@ function describe(name: string, backend: StatusBackend | undefined, listing: Bac
 }
 
 /**
+ * The providers to leave out of the list until asked for: those whose model server doesn't answer. The
+ * one chosen and the agent's default stay, and so does everything when nothing else would be left.
+ */
+export function offlineProviders(names: string[], listings: Record<string, BackendModels> | undefined, keep: string[]) {
+  const offline = names.filter((name) => listings?.[name] && !listings[name].online && !keep.includes(name));
+  return offline.length < names.filter((name) => !keep.includes(name)).length ? offline : [];
+}
+
+/**
  * Choosing an agent's provider. defaultLabel adds a first choice, "", that lets the server pick
- * (the agent's default, preferred); without it, preferred is just marked in the list.
+ * (the agent's default, preferred); without it, preferred is just marked in the list. Offline
+ * providers are hidden until "Show offline" is chosen.
  */
 export function ProviderSelect({ label, names, value, onChange, preferred, here, defaultLabel }: {
   label: string;
@@ -100,7 +111,10 @@ export function ProviderSelect({ label, names, value, onChange, preferred, here,
   const status = useStatus();
   const models = useModels();
   const backends = status.data?.backends as Record<string, StatusBackend> | undefined;
-  const groups = providerGroups(names, backends, models.data?.backends, { here, preferred });
+  const [showOffline, setShowOffline] = useState(false);
+  const hidden = offlineProviders(names, models.data?.backends, [value, preferred ?? ""]);
+  const listed = showOffline ? names : names.filter((name) => !hidden.includes(name));
+  const groups = providerGroups(listed, backends, models.data?.backends, { here, preferred });
   const shown = value || (defaultLabel ? preferred ?? "" : "");
   return (
     <label className="field">
@@ -122,7 +136,19 @@ export function ProviderSelect({ label, names, value, onChange, preferred, here,
           </optgroup>
         ))}
       </select>
-      {shown && <small>{describe(shown, backends?.[shown], models.data?.backends[shown])}</small>}
+      {(shown || hidden.length > 0) && (
+        <small>
+          {shown && describe(shown, backends?.[shown], models.data?.backends[shown])}
+          {hidden.length > 0 && (
+            <>
+              {shown && <br />}
+              <button type="button" className="link-button" onClick={() => setShowOffline(!showOffline)}>
+                {showOffline ? "Hide offline" : `Show ${hidden.length} offline`}
+              </button>
+            </>
+          )}
+        </small>
+      )}
     </label>
   );
 }
