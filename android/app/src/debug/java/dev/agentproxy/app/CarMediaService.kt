@@ -94,9 +94,8 @@ class CarMediaService : MediaBrowserService() {
             return
         }
         result.detach()
-        val cookie = sessionCookie(server)
         worker.execute {
-            val fetched = fetchSessions(server, cookie)
+            val fetched = fetchSessions(server)
             main.post {
                 result.sendResult(items(server, fetched))
                 scheduleRefresh(parentId)
@@ -220,9 +219,8 @@ class CarMediaService : MediaBrowserService() {
                 speak(getString(R.string.car_media_name) to getString(R.string.car_setup))
                 return
             }
-            val cookie = sessionCookie(server)
             worker.execute {
-                val text = when (val fetched = fetchSessions(server, cookie)) {
+                val text = when (val fetched = fetchSessions(server)) {
                     is SessionFetch.Failed -> getString(fetched.message)
                     is SessionFetch.Loaded -> fetched.sessions.count { !it.ended }.let { open ->
                         getString(R.string.car_overview, open, fetched.sessions.size - open)

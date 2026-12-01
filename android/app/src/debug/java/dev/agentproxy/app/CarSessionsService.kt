@@ -123,10 +123,8 @@ private class CarSessionsScreen(context: CarContext, private val server: Server)
         }
         pending = true
         val requestGeneration = generation
-        // Read cookies on the main thread and only for this exact API URL.
-        val cookie = sessionCookie(server)
         worker.execute {
-            val fetched = fetchSessions(server, cookie)
+            val fetched = fetchSessions(server)
             val result = (fetched as? SessionFetch.Loaded)?.sessions
             val failure = (fetched as? SessionFetch.Failed)?.message
             main.post {
