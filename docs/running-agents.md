@@ -230,7 +230,7 @@ agent proxy status                   # its server, who's signed in, and whether 
 
 Any program on the computer can reach the `agent-proxy`, and what it forwards to the server is signed as you. So:
 
-- **It binds `127.0.0.1` only**, and every route checks that the `Host` header names loopback and that any `Origin` is the same origin. A web page (another site's, or one using DNS rebinding) is refused with `403`.
+- **It binds `127.0.0.1` only**, and every route checks that the `Host` header names loopback, that any `Origin` is the same origin, and that any `Sec-Fetch-Site` is `same-origin` or `none`. A web page (another site's, one using DNS rebinding, or another site's `<img>` or link, which sends no `Origin`) is refused with `403`.
 - **Only the launcher's part of the API is forwarded.** Calls under `/api/` are forwarded, signed with this computer's token, only if they're on its allowlist, `LauncherAPI`. Anything else gets `404`:
 
   | Method | Path |

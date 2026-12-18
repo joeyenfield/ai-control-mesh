@@ -89,6 +89,11 @@ def local(headers: Any) -> bool:
     host = headers.get("host", "")
     if not common.loopback_host(host):
         return False
+    # A page's plain GETs (an <img>, a link) carry no Origin, but every current browser marks them with
+    # Sec-Fetch-Site, which programs don't send: only a same-origin or typed-in ("none") request counts.
+    site = headers.get("sec-fetch-site", "")
+    if site and site not in ("same-origin", "none"):
+        return False
     origin = headers.get("origin", "")
     if not origin:
         return True

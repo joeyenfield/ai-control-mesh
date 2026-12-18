@@ -177,6 +177,8 @@ func TestOnlyProgramsOnThisComputerAreServed(t *testing.T) {
 		{"Origin": "http://attacker.example"},                    // another site's page
 		{"Host": "192.168.1.5:8184"},                             // not loopback
 		{"Origin": "http://127.0.0.1:9999", "Host": "127.0.0.1"}, // another local port's page
+		{"Sec-Fetch-Site": "cross-site"},                         // another site's <img>: no Origin
+		{"Sec-Fetch-Site": "same-site"},                          // a page on localhost:3000
 	}
 	for _, headers := range cases {
 		for _, path := range []string{"/api/auth/status", "/session/s1/v1/models", "/v1/models"} {
@@ -187,6 +189,12 @@ func TestOnlyProgramsOnThisComputerAreServed(t *testing.T) {
 	}
 	if len(server.seen) != 0 {
 		t.Fatal("a refused request reached the server")
+	}
+	// Typed into the address bar, or the proxy's own page.
+	for _, site := range []string{"none", "same-origin"} {
+		if response, _ := do(t, "GET", front.URL+"/v1/models", map[string]string{"Sec-Fetch-Site": site}, ""); response.StatusCode == http.StatusForbidden {
+			t.Fatalf("Sec-Fetch-Site %s refused", site)
+		}
 	}
 }
 

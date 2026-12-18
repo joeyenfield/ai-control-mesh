@@ -270,7 +270,13 @@ func local(r *http.Request) bool {
 }
 
 // sameOrigin: browsers send Origin with WebSockets and cross-site requests; programs don't.
+// A page's plain GETs (an <img>, a link) carry no Origin, but every current browser marks
+// them with Sec-Fetch-Site, which programs don't send: only a same-origin or typed-in
+// ("none") request is one this computer's user made here.
 func sameOrigin(r *http.Request) bool {
+	if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" && site != "none" {
+		return false
+	}
 	origin := r.Header.Get("Origin")
 	if origin == "" {
 		return true

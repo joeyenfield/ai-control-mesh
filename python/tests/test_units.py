@@ -822,3 +822,17 @@ def test_with_color_names_a_terminal_only_when_the_environment_doesnt():
     assert with_color({"HOME": "/h"}) == {"HOME": "/h", "TERM": "xterm-256color", "COLORTERM": "truecolor"}
     assert with_color({"TERM": "dumb", "COLORTERM": "24bit"}) == {"TERM": "xterm-256color", "COLORTERM": "24bit"}
     assert with_color({"TERM": "screen"}) == {"TERM": "screen"}
+
+
+def test_only_programs_on_this_computer_are_served_not_pages():
+    # client/internal/localproxy/proxy_test.go TestOnlyProgramsOnThisComputerAreServed
+    assert localproxy.local({"host": "127.0.0.1:8184"})
+    assert localproxy.local({"host": "127.0.0.1:8184", "sec-fetch-site": "none"})
+    assert localproxy.local({"host": "127.0.0.1:8184", "sec-fetch-site": "same-origin"})
+    for headers in (
+        {"host": "attacker.example:8184"},
+        {"host": "127.0.0.1:8184", "origin": "http://attacker.example"},
+        {"host": "127.0.0.1:8184", "sec-fetch-site": "cross-site"},  # another site's <img>: no Origin
+        {"host": "127.0.0.1:8184", "sec-fetch-site": "same-site"},  # a page on localhost:3000
+    ):
+        assert not localproxy.local(headers), headers

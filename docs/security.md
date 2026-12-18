@@ -154,7 +154,7 @@ You'll see `http://` in a few places. Each of these stays on one computer (or in
 
 | Where | Address | Why it's plain HTTP |
 |---|---|---|
-| Agents to their `agent-proxy` | `http://127.0.0.1:8184/session/...` | Loopback. Agents have no way to authenticate to a proxy, so the `agent-proxy` binds `127.0.0.1` only and checks every request's `Host` and `Origin`, which shuts out web pages and DNS rebinding. |
+| Agents to their `agent-proxy` | `http://127.0.0.1:8184/session/...` | Loopback. Agents have no way to authenticate to a proxy, so the `agent-proxy` binds `127.0.0.1` only and checks every request's `Host`, `Origin` and `Sec-Fetch-Site`, which shuts out web pages (including their plain `<img>` and link requests, which carry no `Origin`) and DNS rebinding. |
 | Account agents' `HTTPS_PROXY` | `http://<session>:agent-proxy@127.0.0.1:8183` | `http` is the proxy protocol, not the traffic: the agent sends `CONNECT` and does TLS inside it, end to end with the server. |
 | nginx to agent-server, agent-auth, the console, the site | `127.0.0.1:9999`, `:10000`, `:8081`, `:8080` | The hop after TLS ends, on the same computer. `deploy/compose/server/compose.yaml` publishes these on loopback (set `AI_PROXY_PUBLISH_HOST=127.0.0.1` for `9999`, see below). |
 | agent-machine to its model servers | `http://127.0.0.1:11434` and so on | Loopback, on the machine. |
