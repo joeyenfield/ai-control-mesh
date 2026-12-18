@@ -779,3 +779,20 @@ def test_a_first_start_creates_an_admin_even_on_loopback(tmp_path, monkeypatch, 
     # Once users.json exists it's left alone, even with every user removed.
     store.remove_user(FIRST_USER)
     assert ensure_first_user(settings) is None and store.users() == []
+
+
+def test_only_the_owner_hosts_a_sessions_terminal_even_with_control(tmp_path):
+    """Control lets someone type into a terminal, never host it: a host replaces the launcher, shows every viewer
+    what it likes as the agent's output, and gets what they type. Site admins control every session, too."""
+    app = create_app(org_settings(tmp_path))
+    with TestClient(app, base_url=BASE) as client:
+        alice = signed_in(app, "alice")
+        session = alice.post("/api/sessions", json={"client": "claude", "backend": "test", "visibility": "team", "team": "core", "access": "control"}).json()["session_id"]
+        for user in ("bob", "sally"):
+            with client.websocket_connect(f"/api/terminals/{session}/host", headers={**HOST, "x-ai-proxy-token": access_token(app, user)}) as host:
+                with pytest.raises(WebSocketDisconnect) as closed:
+                    host.receive_text()
+                assert (closed.value.code, closed.value.reason) == (4401, "Only the session's owner can share its terminal"), user
+        with client.websocket_connect(f"/api/terminals/{session}/host", headers={**HOST, "x-ai-proxy-token": access_token(app, "alice")}) as host:
+            host.send_text(json.dumps({"type": "hello", "cols": 80, "rows": 24}))
+            assert json.loads(host.receive_text())["type"] == "resume"

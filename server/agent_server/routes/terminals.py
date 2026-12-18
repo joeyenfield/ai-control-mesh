@@ -124,7 +124,11 @@ def register(app: FastAPI, runtime: Runtime) -> None:
         if session is None or not sharing.can_view(auth.request_identity(websocket), session):
             await websocket.close(code=CLOSE_NOT_FOUND, reason="Unknown session")
             return
-        if not sharing.can_control(auth.request_identity(websocket), session):
+        # The launcher opened the session as its owner, and hosts as them. Control isn't enough: a host replaces
+        # the launcher, shows every viewer what it likes as the agent's output, and gets what they type.
+        identity = auth.request_identity(websocket)
+        owner = session.tags.get("owner")
+        if not (sharing.is_owner(identity, session) if owner else sharing.can_control(identity, session)):
             await websocket.close(code=CLOSE_UNAUTHORIZED, reason="Only the session's owner can share its terminal")
             return
         try:
