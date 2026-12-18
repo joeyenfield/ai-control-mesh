@@ -180,7 +180,7 @@ Plain HTTP between computers isn't blocked outright everywhere: a LAN-only insta
 
 ### Response headers and forwarded addresses
 
-- The built-in console server and the standalone nginx images send framing protection (`frame-ancestors 'none'` and `X-Frame-Options: DENY`), `nosniff` and a `same-origin` referrer policy. They disable object embedding and restrict base URLs to the same origin, and the nginx images hide their version. Rebuild and redeploy those images to apply header changes; changing the API alone does not update a separately hosted console.
+- The built-in console server and the standalone nginx images allow scripts only from the console's own origin (`script-src 'self'`; the built-in server also allows any inline script in `index.html` by its hash), so markup that reaches a page from a Markdown file or a model's answer can't run. They send framing protection (`frame-ancestors 'none'` and `X-Frame-Options: DENY`), `nosniff` and a `same-origin` referrer policy. They disable object embedding and restrict base URLs to the same origin, and the nginx images hide their version. Rebuild and redeploy those images to apply header changes; changing the API alone does not update a separately hosted console.
 - The Helm chart trusts forwarded headers from loopback by default. Set `server.forwardedAllowIps` to your trusted ingress or gateway addresses or CIDRs. Only use `*` when `networkPolicy.publicFrom` and external firewall rules restrict direct access to trusted proxies. An unrestricted public pod port does not make arbitrary forwarded headers trustworthy.
 
 ## What a machine is trusted with

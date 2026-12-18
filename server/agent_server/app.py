@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
 import getpass
+import hashlib
 import logging
 import os
+import re
 import secrets
 import sys
 from contextlib import asynccontextmanager
@@ -317,15 +320,44 @@ class _Assets(StaticFiles):
         return response
 
 
+# The console's own inline scripts (index.html sets the theme before it draws): only these run inline.
+INLINE_SCRIPT = re.compile(r"<script>(.*?)</script>", re.S)
+
+
+def content_policy(index: Path) -> str:
+    """The console's Content-Security-Policy: scripts only from this server, plus index.html's own inline
+    ones by hash, so markup that slipped into a page (a Markdown file, a model's answer) can't run."""
+    try:
+        page = index.read_text(encoding="utf-8")
+    except OSError:
+        page = ""
+    hashes = " ".join(
+        "'sha256-" + base64.b64encode(hashlib.sha256(script.encode()).digest()).decode() + "'" for script in INLINE_SCRIPT.findall(page)
+    )
+    return f"script-src 'self'{' ' + hashes if hashes else ''}; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+
+
 def _register_ui(app: FastAPI, ui_dir: Path) -> None:
     index = ui_dir / "index.html"
-    headers = {**NO_CACHE, "Content-Security-Policy": "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
-               "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin"}
+    static = {**NO_CACHE, "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin"}
+    policy: dict[str, Any] = {"stamp": None, "value": ""}
+
+    def headers_for() -> dict[str, str]:
+        # index.html is rebuilt in place (npm run build): its scripts' hashes follow it.
+        try:
+            stamp = index.stat().st_mtime_ns
+        except OSError:
+            stamp = None
+        if stamp != policy["stamp"] or not policy["value"]:
+            policy.update(stamp=stamp, value=content_policy(index))
+        return {**static, "Content-Security-Policy": policy["value"]}
+
     if (ui_dir / "assets").is_dir():
         app.mount("/assets", _Assets(directory=ui_dir / "assets"), name="assets")
 
     @app.get("/", include_in_schema=False)
     async def ui_root() -> Any:
+        headers = headers_for()
         return FileResponse(index, headers=headers) if index.exists() else HTMLResponse(UI_MISSING, headers=headers)
 
     # Registered last so API and compatibility routes take precedence; anything
@@ -333,6 +365,7 @@ def _register_ui(app: FastAPI, ui_dir: Path) -> None:
     @app.get("/{path:path}", include_in_schema=False)
     async def ui_fallback(path: str) -> Any:
         # An absolute or drive path would replace ui_dir when joined: never look such a file up.
+        headers = headers_for()
         local = not path.startswith(("/", "\\")) and ":" not in path
         candidate = (ui_dir / path).resolve() if local else ui_dir
         if local and candidate.is_file() and candidate.is_relative_to(ui_dir.resolve()):

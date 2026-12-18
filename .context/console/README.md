@@ -22,7 +22,7 @@ Every byte the console shows comes from the server over HTTP, server-sent events
 
 llama.cpp's Termux install chooser can suggest `opencl-adreno` with explicit source-build/profile help. Owned source builds report `source: source` and can be removed like GitHub builds. Installation requires saved/reverted edits and disables settings during the job; completion refreshes the form even on a fast cache hit so stale settings cannot overwrite the hardware profile. The demo provides this choice; `docs/screenshots/llamacpp-adreno.png` shows it.
 
-The standalone nginx image and server-hosted SPA send `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, `same-origin` referrer policy, and object/base-URL restrictions. These do not change page layout. nginx location caching must preserve the server-level security headers.
+The standalone nginx image and server-hosted SPA send `script-src 'self'` (the server adds a hash for each inline script in `index.html`, `app.content_policy`; keep scripts in files, as `public/theme.js` is, so nginx needs none), `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, `same-origin` referrer policy, and object/base-URL restrictions. These do not change page layout. nginx location caching must preserve the server-level security headers.
 
 - Only the server's API. No imports from other components, and no logic the server owns (backend choice, agent templates).
 - The server's SPA fallback returns `index.html` for unknown paths but 404 under `api/`, `v1/`, `session/`, `anthropic/`, `downloads/`, `help-files/`. So the SPA must not use `/downloads/`, `/android` (files) or `/docs` (OpenAPI). That's why Downloads is `/get` and docs are `/help`.

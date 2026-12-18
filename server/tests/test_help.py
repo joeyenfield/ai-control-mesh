@@ -91,3 +91,26 @@ def test_every_docs_page_is_in_the_consoles_docs_list():
     pages = {path.stem for path in (ROOT / "docs").glob("*.md")}
     assert pages - listed == set(), "add these to DOC_SECTIONS in ui/src/pages/Docs.tsx"
     assert listed - pages == set(), "DOC_SECTIONS names pages docs/ doesn't have"
+
+
+def test_the_console_runs_only_its_own_scripts(tmp_path):
+    """Scripts only from the server, and index.html's inline theme script by its hash: markup that slips into
+    a page (a Markdown file, a model's answer) can't run. A rebuilt index.html gets its new hash."""
+    import base64
+    import hashlib
+    import os
+
+    ui = tmp_path / "ui"
+    ui.mkdir()
+    index = ui / "index.html"
+    index.write_text("<html><script>setTheme()</script><script type=\"module\" src=\"/assets/a.js\"></script></html>", encoding="utf-8")
+
+    def digest(script: str) -> str:
+        return "'sha256-" + base64.b64encode(hashlib.sha256(script.encode()).digest()).decode() + "'"
+
+    with TestClient(help_app(tmp_path, ui_dir=ui)) as client:
+        policy = client.get("/").headers["content-security-policy"]
+        assert policy.startswith(f"script-src 'self' {digest('setTheme()')};") and "unsafe-inline" not in policy
+        index.write_text("<html><script>otherTheme()</script></html>", encoding="utf-8")
+        os.utime(index, ns=(index.stat().st_atime_ns, index.stat().st_mtime_ns + 1_000_000_000))
+        assert digest("otherTheme()") in client.get("/sessions").headers["content-security-policy"]
