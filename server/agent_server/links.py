@@ -166,11 +166,11 @@ class KeyRing:
     def _load(self) -> list[dict[str, Any]]:
         if self._keys is None:
             with self.db.write() as connection:
-                stored = kv.get(connection, schema.secrets, SECRET)
+                stored = kv.get_secret(connection, SECRET)
                 keys = json.loads(bytes(stored).decode()) if stored is not None else []
                 if not keys:
                     keys = [self._new()]
-                    kv.put(connection, schema.secrets, SECRET, json.dumps(keys).encode())
+                    kv.put_secret(connection, SECRET, json.dumps(keys).encode())
             self._keys = keys
         now = time.time()
         return [key for key in self._keys if not key.get("until") or key["until"] > now]
@@ -187,7 +187,7 @@ class KeyRing:
 
     def _save(self, keys: list[dict[str, Any]]) -> None:
         with self.db.write() as connection:
-            kv.put(connection, schema.secrets, SECRET, json.dumps(keys).encode())
+            kv.put_secret(connection, SECRET, json.dumps(keys).encode())
         self._keys = keys
 
     def current(self) -> dict[str, Any]:

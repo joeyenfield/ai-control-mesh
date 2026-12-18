@@ -90,6 +90,8 @@ AI_PROXY_DB_API_PASSWORD=...     # agent-server's role, mesh_api
 AI_PROXY_DB_AUTH_PASSWORD=...    # agent-auth's role, mesh_auth
 ```
 
+It also needs a vault key, `AI_PROXY_VAULT_KEYS` (`agent-server vault key` makes one). It encrypts stored tokens, API providers' keys and the server's own secrets in the database, so a dump alone holds none of them. Keep it apart from the database's backups, and keep it: what's encrypted can't be read without it.
+
 On its first start the service runs `server/docker/postgres-init.sh`, which makes a role for each program and a schema each owns:
 
 | Role | Schema | What it can do |

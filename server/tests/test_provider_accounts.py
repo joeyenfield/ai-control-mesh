@@ -483,3 +483,44 @@ def test_the_migration_adds_the_tables_to_an_existing_database(tmp_path):
     with db.read() as connection:
         names = set(inspect(connection).get_table_names(schema=None if db.sqlite else "mesh"))
     assert {table.name for table in schema.PROVIDER_ACCOUNT_TABLES} <= names
+
+
+def test_the_servers_own_secrets_are_sealed_with_the_vault_key(tmp_path, monkeypatch):
+    """With a vault key, the secrets table (the interception CA's key, link keys, the audit key, containers'
+    keys) holds nothing a copy of the database alone opens: plain ones are sealed at start, rotate re-seals
+    them under the newest key, a value moved to another name doesn't open, and a missing key is an error."""
+    from agent_server.db import kv
+
+    monkeypatch.delenv("AI_PROXY_VAULT_KEYS_FILE", raising=False)
+    monkeypatch.delenv("AI_PROXY_VAULT_KEYS", raising=False)
+    settings = account_settings(tmp_path)
+    db = settings.open_database()
+    with db.write() as connection:
+        kv.put_secret(connection, "intercept-ca", b'{"cert": "c", "key": "PRIVATE"}')
+    with db.read() as connection:
+        assert kv.get(connection, schema.secrets, "intercept-ca") == b'{"cert": "c", "key": "PRIVATE"}'  # no key: as before
+
+    first = new_key(1)
+    monkeypatch.setenv("AI_PROXY_VAULT_KEYS", first)
+    app = create_app(settings)  # the runtime seals what it finds
+    runtime = app.state.runtime
+    runtime.links.keys.sign(b"x")  # makes the link keys
+    runtime.container_keys.get("box", create=True)
+    with db.read() as connection:
+        stored = dict(connection.execute(select(schema.secrets.c.name, schema.secrets.c.value)).all())
+    assert {"intercept-ca", "link-keys", "container-key:box"} <= set(stored)
+    for name, value in stored.items():
+        assert bytes(value).startswith(kv.SEALED) and b"PRIVATE" not in bytes(value), name
+    with db.read() as connection:
+        assert kv.get_secret(connection, "intercept-ca") == b'{"cert": "c", "key": "PRIVATE"}'
+    with pytest.raises(VaultError):
+        kv.unseal("another-name", stored["intercept-ca"])
+
+    both = Vault({**parse_keys(first), 2: parse_keys(new_key(2))[2]})
+    assert kv.seal_secrets(db, both) == len(stored)
+    assert kv.seal_secrets(db, both) == 0
+    newest = Vault({2: both.keys[2]})
+    with db.read() as connection:
+        assert kv.get_secret(connection, "intercept-ca", newest) == b'{"cert": "c", "key": "PRIVATE"}'
+    with pytest.raises(VaultError), db.read() as connection:
+        kv.get_secret(connection, "intercept-ca", Vault(parse_keys(first)))

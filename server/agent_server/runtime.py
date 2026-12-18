@@ -27,6 +27,7 @@ from .chat import Chats
 from .config import DIRECT_BACKEND, LOCAL_INTERCEPT_PORT, Settings
 from . import api_providers, pricing, strata
 from .containers import ContainerManager, KeyStore
+from .db import kv
 from .live import LiveHub
 from .provider_accounts import ProviderAccounts, Vault
 from .usage_limits import REFUSED, UsageLimits, provider_label, refusal
@@ -87,11 +88,14 @@ class Runtime:
         if self.cluster.scaled:
             # Signed access tokens are checked here while the issuer's revocations are current (auth.Revocations).
             self.auth.revocations = Revocations(self.cluster)
+        vault = Vault.from_environment()
+        # With a vault key, every secret the database keeps is sealed with it (db/kv.py): older plain ones now.
+        kv.seal_secrets(self.db, vault)
         # Containers the machines run for the server, asked for over the fleet's connections.
         self.container_keys = KeyStore(self.db)
         self.containers = ContainerManager(settings, self.container_keys, self.fleet)
         # People's own subscriptions (Claude, Codex, Copilot), where they run, and what they used.
-        self.provider_accounts = ProviderAccounts(self.db, self.fleet, Vault.from_environment(), cluster=self.cluster)
+        self.provider_accounts = ProviderAccounts(self.db, self.fleet, vault, cluster=self.cluster)
         # Everyone's usage of each provider, and their organizations' limits on it.
         self.usage = UsageLimits(self.db, cluster=self.cluster)
         self.client: httpx.AsyncClient | None = None

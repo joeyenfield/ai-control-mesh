@@ -180,10 +180,10 @@ class Audit:
         with self._lock:
             if self._key is None:
                 with self.db.write() as connection:
-                    pem = kv.get(connection, schema.secrets, SIGNING_KEY)
+                    pem = kv.get_secret(connection, SIGNING_KEY)
                     if pem is None:
                         pem = Ed25519PrivateKey.generate().private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
-                        kv.put(connection, schema.secrets, SIGNING_KEY, pem)
+                        kv.put_secret(connection, SIGNING_KEY, pem)
                 self._key = serialization.load_pem_private_key(bytes(pem), password=None)  # type: ignore[assignment]
             return self._key  # type: ignore[return-value]
 

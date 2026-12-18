@@ -468,8 +468,9 @@ secrets:
     introspectionSecret: oidc-introspection-secret
     vaultKeys: vault-keys
   # Only for the chart-created Secret. Prefer existingSecret or External Secrets.
-  # vaultKeys: AI_PROXY_VAULT_KEYS (`agent-server vault key` makes one); empty refuses
-  # storing subscriptions' managed tokens.
+  # vaultKeys: AI_PROXY_VAULT_KEYS (`agent-server vault key` makes one). Empty: `helm install` makes
+  # one and keeps it, so stored tokens and the server's own secrets are encrypted. Rendered without a
+  # cluster (helm template, Argo CD) none is made: set it here, or use existingSecret / External Secrets.
   vaultKeys: ""
   introspectionSecret: ""
   # External Secrets Operator: the app Secret becomes an ExternalSecret, plus any extra ones

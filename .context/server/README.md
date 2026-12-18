@@ -35,7 +35,7 @@ Agent session resolution checks control permission and ended state. Unscoped for
 - Treat anything but the middleware's introspected identity as authentication: not loopback, a session id or the old access key. The one other authentication is a linked server's link-key signature on the peer routes (`/api/links/present`, `/api/links/connect`, `/api/links/relay/*`), checked by `Links.verify` first, which never yields an `Identity`.
 - Let a `bridges.Guest` through an existing permission helper, or serve one anywhere but the peer routes; let a `link` backend be used by another tenant, or crossed onward (one hop: a provider received is never let out); send a provider's key, an MCP bridge key or a machine's credentials to a linked server.
 - Write dialect-specific SQL outside `db/`, or edit an existing migration step. Queries are SQLAlchemy Core over `db.schema`, so they run on PostgreSQL and SQLite alike; a schema change is a new step appended to `db/migrate.py`.
-- Keep a secret in the settings (`settings` table, what `config export` writes). Generated secrets go in the `secrets` table; passwords and the introspection secret come from the environment.
+- Keep a secret in the settings (`settings` table, what `config export` writes). Generated secrets go in the `secrets` table, only through `kv.get_secret`/`put_secret`/`unseal` (sealed with the vault key when one is set, `db/kv.py`); passwords and the introspection secret come from the environment.
 
 ## Composition
 

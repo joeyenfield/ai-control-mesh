@@ -136,7 +136,7 @@ class KeyStore:
             if name not in keys and create:
                 keys[name] = secrets.token_urlsafe(24)
                 with self.db.write() as connection:
-                    kv.put(connection, schema.secrets, self.PREFIX + name, keys[name].encode())
+                    kv.put_secret(connection, self.PREFIX + name, keys[name].encode())
                 self._publish(keys)
                 self._changed()
             return keys.get(name)
@@ -156,7 +156,7 @@ class KeyStore:
                 rows = connection.execute(
                     select(schema.secrets.c.name, schema.secrets.c.value).where(schema.secrets.c.name.startswith(self.PREFIX))
                 ).all()
-            self._keys = {name[len(self.PREFIX):]: bytes(value).decode() for name, value in rows}
+            self._keys = {name[len(self.PREFIX):]: kv.unseal(name, value).decode() for name, value in rows}
             self._publish(self._keys)
         return self._keys
 

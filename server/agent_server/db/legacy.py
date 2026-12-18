@@ -98,12 +98,12 @@ def import_settings(connection: Any, settings: Any, root: Path | None = None) ->
         kv.put_meta(connection, "accounts_initialized", True)
         done.append("users.json")
     if "browser_key" in found:
-        kv.put(connection, schema.secrets, "oidc-browser-key", found["browser_key"].read_text(encoding="ascii").strip().encode())
+        kv.put_secret(connection, "oidc-browser-key", found["browser_key"].read_text(encoding="ascii").strip().encode())
         done.append("oidc-browser-key")
     if "container_keys" in found:
         keys = json.loads(found["container_keys"].read_text(encoding="utf-8")) or {}
         for name, value in keys.items():
-            kv.put(connection, schema.secrets, f"container-key:{name}", str(value).encode())
+            kv.put_secret(connection, f"container-key:{name}", str(value).encode())
         done.append("container-keys.json")
     if "ca_cert" in found and "ca_key" in found:
         store_pair(connection, found["ca_cert"].read_bytes(), found["ca_key"].read_bytes())

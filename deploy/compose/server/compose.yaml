@@ -12,7 +12,7 @@
 # traces and terminals, and agent-auth's OAuth state) is in PostgreSQL, in the postgres-data
 # volume; back it up with: docker compose exec -T postgres pg_dump -U postgres -Fc mesh > mesh.dump
 # Set AI_PROXY_POSTGRES_PASSWORD, AI_PROXY_DB_API_PASSWORD and AI_PROXY_DB_AUTH_PASSWORD
-# (letters and digits), AI_PROXY_OIDC_INTROSPECTION_SECRET, and your own addresses
+# (letters and digits), AI_PROXY_OIDC_INTROSPECTION_SECRET, AI_PROXY_VAULT_KEYS, and your own addresses
 # (AI_PROXY_OIDC_ISSUER, AI_PROXY_OIDC_AUDIENCE, AI_PROXY_OIDC_REDIRECT_URIS,
 # AI_PROXY_OIDC_BROWSER_ORIGINS, AI_PROXY_SERVER) in .env, beside this file, before the
 # first start. Compose says which one is missing.
@@ -111,8 +111,9 @@ services:
       AI_PROXY_OIDC_REDIRECT_URIS: ${AI_PROXY_OIDC_REDIRECT_URIS:?Set AI_PROXY_OIDC_REDIRECT_URIS to your server's sign-in callback, such as https://api.example.com/api/auth/callback}
       AI_PROXY_OIDC_BROWSER_ORIGINS: ${AI_PROXY_OIDC_BROWSER_ORIGINS:?Set AI_PROXY_OIDC_BROWSER_ORIGINS to your console's address, such as https://console.example.com}
       AI_PROXY_OIDC_INTROSPECTION_SECRET: ${AI_PROXY_OIDC_INTROSPECTION_SECRET:?Set a strong shared OIDC introspection secret}
-      # The vault key for subscriptions' managed tokens (agent-server vault key makes one); empty refuses storing them.
-      AI_PROXY_VAULT_KEYS: ${AI_PROXY_VAULT_KEYS:-}
+      # The vault key: it encrypts subscriptions' managed tokens, API providers' keys and the server's own
+      # secrets (its interception CA's key, link keys, ...) in the database, so a dump alone holds none of them.
+      AI_PROXY_VAULT_KEYS: ${AI_PROXY_VAULT_KEYS:?Set AI_PROXY_VAULT_KEYS to a key from docker run --rm ghcr.io/joeyenfield/agent-server agent-server vault key, kept apart from database backups}
       # Behind a reverse proxy on this computer (nginx for HTTPS): keep the port on loopback (the default)
       # and set AI_PROXY_FORWARDED_ALLOW_IPS=*, so the proxy's X-Forwarded-For and -Proto count (the
       # container sees Docker's bridge, never 127.0.0.1) and nothing else can reach the port to fake them.

@@ -161,6 +161,10 @@ def _vault(args: argparse.Namespace) -> int:
         done = ProviderAccounts(db, Offline(), vault).rotate()
         # API providers' keys (api_providers.ApiKeys) are in the same table, under backend:<name>.
         done += ApiKeys(db, vault).rotate(settings.backends)
+        # The server's own secrets (the interception CA's key, link keys, ...): db/kv.py.
+        from .db import kv
+
+        done += kv.seal_secrets(db, vault)
     except VaultError as exc:
         print(str(exc), file=sys.stderr)
         return 1

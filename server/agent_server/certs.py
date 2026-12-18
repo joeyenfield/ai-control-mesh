@@ -56,7 +56,7 @@ def write_bundle(ca_pem: str, path: Path) -> None:
 def load_pair(db: Database) -> tuple[bytes, bytes] | None:
     """The stored CA: its certificate and key, PEM."""
     with db.read() as connection:
-        stored = kv.get(connection, schema.secrets, SECRET)
+        stored = kv.get_secret(connection, SECRET)
     if not stored:
         return None
     value = json.loads(stored)
@@ -64,7 +64,7 @@ def load_pair(db: Database) -> tuple[bytes, bytes] | None:
 
 
 def store_pair(connection: Any, cert_pem: bytes, key_pem: bytes) -> None:
-    kv.put(connection, schema.secrets, SECRET, json.dumps({"cert": cert_pem.decode(), "key": key_pem.decode()}).encode())
+    kv.put_secret(connection, SECRET, json.dumps({"cert": cert_pem.decode(), "key": key_pem.decode()}).encode())
 
 
 class CertificateAuthority:

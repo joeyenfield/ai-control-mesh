@@ -159,6 +159,8 @@ agent-server vault rotate              # re-encrypt every token with the newest 
 
 To rotate: add a newer key (keep the old one listed), restart, run `agent-server vault rotate`, then drop the old key. Database backups hold only ciphertext; keep the vault key apart from them. `agent-server config export` has no tokens.
 
+The same key also seals the server's own secrets in its database: the interception CA's private key, the keys it signs to linked servers with, the audit log's signing key, containers' keys and the console's cookie key. With a vault key set, the server seals any still in the clear when it starts, and `vault rotate` re-seals them under the newest key. Without one they're kept as they were. Once they're sealed, every server process needs the key: one without it refuses to start rather than make new keys, which would break linked servers and the CA agents trust.
+
 ## Not done yet
 
 - Containers that run a coding agent with a subscription (agent-runner containers). Today a subscription runs on fleet machines themselves; `/api/containers` is for model servers only.

@@ -59,7 +59,7 @@ Other options:
 
 ### In Docker
 
-`deploy/compose/server/compose.yaml` pulls the project's published images, with the console inside the server's; `devhelpers/server/compose.build.yaml` builds them from the checkout instead (see [Deployment](deployment.md)). Run Compose from `deploy/compose/server`. Before the first start, put these in a `.env` file beside it: `AI_PROXY_POSTGRES_PASSWORD`, `AI_PROXY_DB_API_PASSWORD` and `AI_PROXY_DB_AUTH_PASSWORD` (letters and digits), and `AI_PROXY_OIDC_INTROSPECTION_SECRET`. Compose refuses to start without them.
+`deploy/compose/server/compose.yaml` pulls the project's published images, with the console inside the server's; `devhelpers/server/compose.build.yaml` builds them from the checkout instead (see [Deployment](deployment.md)). Run Compose from `deploy/compose/server`. Before the first start, put these in a `.env` file beside it: `AI_PROXY_POSTGRES_PASSWORD`, `AI_PROXY_DB_API_PASSWORD` and `AI_PROXY_DB_AUTH_PASSWORD` (letters and digits), `AI_PROXY_OIDC_INTROSPECTION_SECRET`, and a vault key, `AI_PROXY_VAULT_KEYS` (`agent-server vault key` makes one). Compose refuses to start without them.
 
 ```bash
 docker compose up -d                  # console on http://<this host>:9999
