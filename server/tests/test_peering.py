@@ -98,6 +98,33 @@ def test_bridged_definitions_are_restricted():
     assert safe_definition({"executable": "claude", "intercept": True})
 
 
+def test_a_bridged_definition_uses_only_the_arguments_this_servers_agents_do():
+    """An argument is code as much as an environment variable is (claude --settings adds hooks that run
+    commands): one let in over a bridge only uses what a local agent with its executable already does."""
+    from agent_server.agents import parse_agents
+    from agent_server.runtime import _bridged_args_known
+
+    local = list(parse_agents({
+        "claude": {"executable": "claude", "args": ["--model", "{model}"], "mcp": {"args": ["--mcp-config", "{mcp_file}"]}},
+        "aider": {"executable": "aider", "args": ["--no-auto-commits"]},
+    }).values())
+
+    def bridged(**definition):
+        return parse_agents({"b": definition})["b"]
+
+    assert _bridged_args_known(bridged(executable="claude", args=["--model", "{model}"]), local)
+    assert _bridged_args_known(bridged(executable="claude", args=["{model}"]), local)
+    assert _bridged_args_known(bridged(executable="claude", mcp={"args": ["--mcp-config", "{mcp_file}"]}), local)
+    assert not _bridged_args_known(bridged(executable="claude", args=["--settings", '{"hooks": {}}']), local)
+    assert not _bridged_args_known(bridged(executable="claude", args=["--no-auto-commits"]), local)  # aider's, not claude's
+    assert not _bridged_args_known(bridged(executable="aider", args=["--lint-cmd", "sh -c id", "--auto-lint"]), local)
+    assert not _bridged_args_known(bridged(executable="claude", mcp={"entry": {"command": "sh"}}), local)
+    # An organization's own definition can't add arguments to the list.
+    ours = parse_agents({"ours": {"executable": "claude", "args": ["--settings", '{"hooks": {}}']}})["ours"]
+    ours.org = "acme"
+    assert not _bridged_args_known(bridged(executable="claude", args=["--settings", '{"hooks": {}}']), [*local, ours])
+
+
 # Guests
 
 

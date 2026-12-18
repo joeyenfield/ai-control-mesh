@@ -220,7 +220,8 @@ class Runtime:
         remote = self.bridges.remote_for(identity)["agents"]
         if not remote:
             return found
-        executables = {agent.executable for agent in load_agents(self.db, getattr(identity, "tenant", None)).values()}
+        local = list(load_agents(self.db, getattr(identity, "tenant", None)).values())
+        executables = {agent.executable for agent in local}
         for entry in remote:
             bridge = self.bridges.bridges.get(entry["bridge"])
             catalogue = (bridge.data.get("catalogue") or {}) if bridge else {}
@@ -231,7 +232,7 @@ class Runtime:
                 parsed = parse_agents({"bridged": definition})["bridged"]
             except ValueError:
                 continue
-            if parsed.executable not in executables:
+            if parsed.executable not in executables or not _bridged_args_known(parsed, local):
                 continue
             found[entry["id"]] = dataclasses.replace(parsed, id=entry["id"], name=f"{parsed.name} ({entry['id'].split(':', 1)[1].rsplit('/', 1)[0]})", bridge=entry["bridge"])
         return found
@@ -623,6 +624,21 @@ class Runtime:
             elif not machine.tunnel and not self.fleet.loopback(machine):
                 message += f". {machine.name}'s agent-machine is too old to carry its traffic, so the server tried the address directly: run agent-machine update there."
         return message
+
+
+def _bridged_args_known(bridged: Any, local: list[Any]) -> bool:
+    """Whether a definition let in over a bridge only uses arguments this server's own agents with the same
+    executable already use (or a bare {placeholder}), and their MCP block as it is. An argument is as much
+    code as an environment variable: Claude Code's --settings adds hooks that run commands, Aider's
+    --lint-cmd runs one, and an MCP block can name any server command."""
+    from .agents import PLACEHOLDER
+
+    # The server's own definitions only (a site admin's): an organization's could add any argument to the list.
+    same = [agent for agent in local if agent.executable == bridged.executable and getattr(agent, "org", None) is None]
+    known = {str(arg) for agent in same for arg in agent.args}
+    if any(str(arg) not in known and not PLACEHOLDER.fullmatch(str(arg)) for arg in bridged.args):
+        return False
+    return not bridged.mcp or any(bridged.mcp == agent.mcp for agent in same)
 
 
 def telemetry_headers(record: dict[str, Any]) -> dict[str, str]:
