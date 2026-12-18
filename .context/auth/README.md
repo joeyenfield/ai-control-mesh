@@ -21,6 +21,7 @@ Read this before changing credentials, permissions or routes. Authentication is 
 
 ## Request pipeline
 
+0. `BodyLimit` (outside them all but the access log) refuses a body over `OPEN_BODY_LIMIT` on `PUBLIC_PATHS` and `PEER_PATHS`, else over `BODY_LIMIT`, by Content-Length or while it arrives (413): those paths read a body before anything is checked.
 1. `VersionMiddleware` rejects unsupported protocols (426 / WebSocket 4426). Protocol 2 (`MIN_PROTOCOL` = `PROTOCOL` = 2) removes legacy authentication.
 2. Only `PROTECTED_PREFIXES` (`/api/`, `/v1/`, `/anthropic/`, `/session/`, `/docs`, `/redoc`, `/openapi.json`) go through `AuthMiddleware`; the console, `/help-files/`, `/downloads/` and the installers stay public outside them.
 3. On those, it checks Origin (`remote.same_origin`) on unsafe methods and every WebSocket before anything else, public paths and machine tunnel callbacks included. Exact API origin or `console_origins` only; no parent-domain cookies. Native clients may omit Origin.

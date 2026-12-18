@@ -1050,6 +1050,60 @@ class AuthMiddleware:
             await send({"type": "websocket.close", "code": 4410, "reason": "Renew your OAuth access token and reconnect"})
 
 
+# Request bodies. Where nobody has signed in yet (signing in itself, a linked server presenting a code),
+# a body is read before anything is checked, so it stays small. Everywhere else it's generous (an agent's
+# whole context, with pictures), but a body never grows without end in a process's memory.
+OPEN_BODY_LIMIT = 1 << 20
+BODY_LIMIT = 128 << 20
+
+
+class BodyTooLarge(Exception):
+    pass
+
+
+class BodyLimit:
+    """Refuses (413) a request whose body is larger than its path allows, by its Content-Length or while it
+    arrives, before a handler holds it all."""
+
+    def __init__(self, app: Any):
+        self.app = app
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        path = scope["path"]
+        limit = OPEN_BODY_LIMIT if path in PUBLIC_PATHS or path in PEER_PATHS else BODY_LIMIT
+        declared = next((value for name, value in scope.get("headers") or [] if name.lower() == b"content-length"), None)
+        if declared is not None and (not declared.strip().isdigit() or int(declared) > limit):
+            await _deny(scope, receive, send, 413, "That request is too large.")
+            return
+        received = 0
+        started = False
+
+        async def counted() -> Any:
+            nonlocal received
+            message = await receive()
+            if message.get("type") == "http.request":
+                received += len(message.get("body") or b"")
+                if received > limit:
+                    raise BodyTooLarge
+            return message
+
+        async def watched(message: Any) -> None:
+            nonlocal started
+            if message.get("type") == "http.response.start":
+                started = True
+            await send(message)
+
+        try:
+            await self.app(scope, counted, watched)
+        except BodyTooLarge:
+            # Mid-reply there's nothing to say: the connection just ends.
+            if not started:
+                await _deny(scope, receive, send, 413, "That request is too large.")
+
+
 async def _deny(scope: dict[str, Any], receive: Any, send: Any, status: int, message: str) -> None:
     if scope["type"] == "websocket":
         await receive()  # websocket.connect

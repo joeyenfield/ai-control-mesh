@@ -260,3 +260,22 @@ def test_auth_redirects_and_refresh_reject_foreign_origins(api_app):
     for path in ("/api/auth/refresh", "/api/auth/logout"):
         assert client.post(path, headers={"origin": "https://evil.test"}).status_code == 403
     assert client.post("/api/auth/refresh").status_code == 401
+
+
+def test_request_bodies_are_bounded_before_anyone_signs_in(tmp_path, monkeypatch):
+    """A body never grows without end in memory: small where nothing is checked before it's read (a linked
+    server presenting a code), generous elsewhere; by Content-Length, or while a chunked one arrives."""
+    from agent_server import auth
+
+    monkeypatch.setattr(auth, "OPEN_BODY_LIMIT", 1024)
+    monkeypatch.setattr(auth, "BODY_LIMIT", 4096)
+    app = create_app(Settings(log_dir=tmp_path / "logs", oidc_introspection_secret="test-resource-secret"))
+    with TestClient(app) as client:
+        assert client.post("/api/links/present", content=b"x" * 2048).status_code == 413
+        assert client.post("/api/links/present", content=iter([b"x" * 600, b"x" * 600])).status_code == 413
+        assert client.post("/api/links/present", content=b"{}").status_code == 404  # no mesh id: no links, and no 500
+        # Signed in or not, a body over the general limit is refused before a handler holds it.
+        assert client.post("/v1/chat/completions", content=b"x" * 8192).status_code == 413
+        assert client.post("/v1/chat/completions", content=iter([b"x" * 3000, b"x" * 3000])).status_code in (401, 413)
+        assert client.post("/v1/chat/completions", content=b"{}").status_code == 401
+        assert client.post("/api/links/present", content=b"{}", headers={"content-length": "abc"}).status_code in (400, 413)

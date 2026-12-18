@@ -567,7 +567,11 @@ class Links:
     def presented(self, scope: dict[str, Any], headers: Any, raw: bytes) -> Link:
         """The other server presented its code, mesh id, address and keys (POST /api/links/present), signed with
         the key it presents. Raises Refused."""
-        me = self.me()
+        try:
+            me = self.me()
+        except ValueError as exc:
+            # A server that links to nothing takes no codes: refused like any other, never a 500 to a stranger.
+            raise Refused(404, "This server doesn't take links") from exc
         try:
             body = json.loads(raw or b"{}")
         except ValueError as exc:

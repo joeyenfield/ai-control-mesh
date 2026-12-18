@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import installer, internal, openapi, remote, roles, version
 from .access_log import AccessLogMiddleware
-from .auth import ROOT_TENANT, AuthMiddleware, UserStore
+from .auth import ROOT_TENANT, AuthMiddleware, BodyLimit, UserStore
 from .config import Settings
 from .downloads import Downloads
 from .api_providers import ProviderTransport
@@ -184,6 +184,8 @@ def create_app(
     app.add_middleware(AuditMiddleware, runtime=runtime)
     # /internal/* only through the internal port.
     app.add_middleware(internal.InternalGate)
+    # No request body grows without end in memory, and where nobody has signed in it stays small.
+    app.add_middleware(BodyLimit)
     # Added last, so outermost (outside the SessionMiddleware auth.register adds): it records what every layer answered.
     app.add_middleware(AccessLogMiddleware, log=runtime.access_log)
     return app
