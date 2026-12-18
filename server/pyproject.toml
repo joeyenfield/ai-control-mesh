@@ -10,14 +10,18 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
   "fastapi>=0.110",
+  # Below these, known vulnerabilities: Starlette's multipart parsing (CVE-2024-47874, CVE-2025-54121),
+  # the OpenSSL cryptography bundles (CVE-2024-12797), and h11's chunked bodies, which intercept.py parses
+  # as a server (request smuggling, CVE-2025-43859).
+  "starlette>=0.47.2",
   "httpx>=0.27",
   "pydantic>=2.6",
   "PyYAML>=6.0",
-  "cryptography>=42",
+  "cryptography>=44.0.1",
   "Authlib>=1.9,<2",
   "python-multipart>=0.0.20",
   "itsdangerous>=2.2",
-  "h11>=0.14",
+  "h11>=0.16",
   "uvicorn[standard]>=0.27",
   # The server computer's CPU, memory and disk use (stats.py).
   "psutil>=5.9",
