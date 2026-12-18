@@ -262,7 +262,10 @@ def _register_downloads(app: FastAPI, downloads: Downloads) -> None:
             text = installer.script(kind, str(request.base_url), downloads)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        return PlainTextResponse(text, media_type="text/x-shellscript" if kind == "sh" else "text/plain")
+        # It names the server it was asked at (the Host header), and is piped into a shell: a cache in front
+        # of the server must never hand one person's answer to another.
+        return PlainTextResponse(text, media_type="text/x-shellscript" if kind == "sh" else "text/plain",
+                                 headers={"Cache-Control": "no-store", "Vary": "Host"})
 
     @app.get("/uninstall.sh", response_class=PlainTextResponse)
     @app.get("/uninstall.ps1", response_class=PlainTextResponse)

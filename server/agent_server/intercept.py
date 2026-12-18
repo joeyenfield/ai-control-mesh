@@ -12,9 +12,10 @@ as a request in the agent's session. Private and reserved destinations are refus
 
 The session comes from the proxy URL's user name
 (http://<session_id>:x@127.0.0.1:8183), which clients send as
-Proxy-Authorization. Traffic without one goes to a shared "unattributed"
-session. Credentials in headers and token endpoints are redacted before
-anything is shown or saved.
+Proxy-Authorization. Traffic without one, or naming a session the caller can't
+control, is refused (407): nothing is decrypted for nobody's session.
+Credentials in headers and token endpoints are redacted before anything is
+shown or saved.
 """
 
 from __future__ import annotations

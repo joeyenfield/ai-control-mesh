@@ -124,6 +124,8 @@ def test_the_scripts_carry_the_servers_address_and_its_builds(tmp_path):
     with TestClient(app_for(tmp_path), **LOCAL) as client:
         sh = client.get("/install.sh")
         assert sh.status_code == 200 and "\r" not in sh.text
+        # It names the server it was asked at: never kept by a cache for someone else.
+        assert sh.headers["cache-control"] == "no-store" and "Host" in sh.headers["vary"]
         assert "SERVER='http://127.0.0.1:8181'" in sh.text and f"VERSION='{VERSION}'" in sh.text
         assert f"linux-amd64 agent-machine {hashlib.sha256((tmp_path / 'dist' / VERSION / f'linux-amd64/agent-machine-{VERSION}-linux-amd64.tar.gz').read_bytes()).hexdigest()}" in sh.text
         assert "windows-amd64" not in sh.text.split("FILES='")[1].split("'")[0]
