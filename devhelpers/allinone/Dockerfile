@@ -20,7 +20,7 @@
 
 ARG OLLAMA_VERSION=0.40.14
 
-FROM docker.io/library/golang:1.24-bookworm AS build
+FROM docker.io/library/golang:1.25-bookworm AS build
 ARG AI_PROXY_VERSION=
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local
 WORKDIR /src

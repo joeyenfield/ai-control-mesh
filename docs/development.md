@@ -37,7 +37,7 @@ VERSION          The project's one hand-written version
 
 ## Setup and running
 
-You need Python 3.11 or later (3.13 recommended), Node with npm, and Go (the modules stay at Go 1.24; build with `GOTOOLCHAIN=local` so Go doesn't download another toolchain).
+You need Python 3.11 or later (3.13 recommended), Node with npm, and Go (the modules stay at Go 1.25; build with `GOTOOLCHAIN=local` so Go doesn't download another toolchain).
 
 ```bash
 cd server && pip install -e ".[dev]"    # agent-server, agent-auth and agent-benchmark, plus pytest and friends

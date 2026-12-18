@@ -20,7 +20,7 @@
 ARG OLLAMA_VERSION=0.40.14
 
 # The Go components, for whichever platform the image is built for.
-FROM docker.io/library/golang:1.24-bookworm AS build
+FROM docker.io/library/golang:1.25-bookworm AS build
 # The build's version (VERSION at the root; there's no git here): pass the server's,
 # --build-arg AI_PROXY_VERSION=..., to match it exactly.
 ARG AI_PROXY_VERSION=

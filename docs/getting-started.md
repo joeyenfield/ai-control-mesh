@@ -142,7 +142,7 @@ It takes the release of the server's own `X.Y.Z` from GitHub (`--version` names 
 
 **From the Downloads page.** The console's **Downloads** page (`/get`) lists the same builds per platform, with their sizes, SHA-256 and the commands to install them. It's public, so a new computer can use it before signing in. Each archive has its own `install.sh` or `install.ps1` that copies the programs onto your `PATH`.
 
-**Building it yourself.** With Go 1.24 or later, `./devhelpers/scripts/build-client.sh` (or `.\devhelpers\scripts\build-client.ps1`) builds `client/bin/agent`. Put it on your `PATH`.
+**Building it yourself.** With Go 1.25 or later, `./devhelpers/scripts/build-client.sh` (or `.\devhelpers\scripts\build-client.ps1`) builds `client/bin/agent`. Put it on your `PATH`.
 
 A computer without a Go build gets the Python port instead: the one-line installer switches to it by itself, or use `--python` (`-Python`) to choose it. It installs the same commands (`agent`, `agent-proxy`, `agent-machine`) from the wheel the server offers, checked against its SHA-256, into an environment of its own. See [Deployment](deployment.md#the-one-line-installers).
 
