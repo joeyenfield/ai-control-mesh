@@ -139,6 +139,13 @@ def make(version: str, base: str, dist: Path, out: Path, root: Path = ROOT) -> l
         raise SystemExit(f"release: {wheel} doesn't match its SHA256SUMS")
     shutil.copy2(wheel, out / wheel.name)
     made.append(out / wheel.name)
+    # A signed build's wheel signature (tools/dist/sign.go): `agent-server downloads fetch` takes it with the wheel.
+    signature = dist / "python" / (wheel.name + ".sig")
+    if signature.is_file():
+        if sums(dist).get(f"python/{signature.name}") != sha256(signature):
+            raise SystemExit(f"release: {signature} doesn't match its SHA256SUMS")
+        shutil.copy2(signature, out / signature.name)
+        made.append(out / signature.name)
     wheel_line = f"{wheel.name} {sha256(wheel)}"
 
     for kind in ("sh", "ps1"):

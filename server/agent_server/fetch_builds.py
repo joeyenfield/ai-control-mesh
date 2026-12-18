@@ -77,7 +77,8 @@ def fetch(root: Path, release: str, base: str, get: Get = _get, out: Any = sys.s
         match = LINE.fullmatch(line.strip())
         if match:
             listed[match.group(2)] = match.group(1)
-    wanted = sorted(name for name in listed if ARCHIVE.fullmatch(name) or WHEEL.fullmatch(name))
+    # A signed release's wheel signature too (the programs' are inside their archives): tools/dist/sign.go.
+    wanted = sorted(name for name in listed if ARCHIVE.fullmatch(name) or WHEEL.fullmatch(name) or WHEEL.fullmatch(name.removesuffix(".sig")))
     if not any(ARCHIVE.fullmatch(name) for name in wanted):
         raise SystemExit(f"downloads fetch: {base}/{SUMS} lists no agent or agent-machine archives")
     staging = root / f".{release}.fetching"

@@ -50,7 +50,7 @@ flowchart LR
 | `internal/terminal` | `--control` and headless runs | `Run`, `RunHeadless`, `Share` (`Share.Kill` is the child's `Kill`, called on the server's `{"type":"kill"}`: SIGKILL to the agent's process group, which the pty made it lead; TerminateProcess on Windows), `History` (4 MiB), `InputGap`, ConPTY (`pty_windows.go`), creack/pty (`pty_unix.go`; `withColor` sets `TERM=xterm-256color` and `COLORTERM` when the environment has no TERM or a dumb one, so agents print in color under a service or a container without `-t`) |
 | `internal/accounts` | `agent accounts list\|detect\|status\|enroll`: detecting provider CLIs without reading credentials (`Detect(System)`: `--version`, `codex login status`, whether Claude's `.credentials.json` exists, Copilot's token variables), enrolling this computer as a runner, storing a Copilot token from stdin | `Main`, `Detect`, `Local`, `CLI`, `Report`, `parseEnroll` |
 | `internal/process` | Detached starts, PATH lookup that skips Windows drives on WSL | `Detach`, `LookPath`, `AgentDirs` |
-| `internal/update` | Self-update from the server's `/downloads/index.json` (`agent update`) | `Main`, `Programs`, `Fetch`, `Plan`, `Apply` (SHA-256), `Swap`, `Cleanup` |
+| `internal/update` | Self-update from the server's `/downloads/index.json` (`agent update`); with a built-in `ReleaseKey`, only builds signed with it (`signature.go`) | `Main`, `Programs`, `Fetch`, `Plan`, `Apply` (SHA-256, then `checkSigned`), `Swap`, `Cleanup` |
 
 ## Flows
 

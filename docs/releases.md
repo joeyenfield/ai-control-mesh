@@ -99,6 +99,26 @@ When a stable release is intended, set `VERSION`, commit and create the matching
 
 Image tags are `X.Y.Z`. Add `--promote` with `--stable --publish` only when you intend to update the selected images' `latest` tags, or mark an installer release as latest. The website is built and promoted separately. Installer publication creates a new release and fails if it already exists; it never overwrites published assets. Old image tags such as `master`, `sha-<commit>` and `X.Y` remain usable where already published, but new local releases do not update them.
 
+## Signed releases
+
+A server hands out the builds `agent update`, `agent-machine update` and the Python update install, and each checks the SHA-256 the server lists. That proves the file arrived intact, not that you built it: a server someone else controls could hand out builds of its own. Signing closes that. Programs built with a release key take an update only when every file is signed with that key.
+
+Make the key once, on a computer you trust, and keep the file off every server and out of the repository. Whoever holds it can make builds every signed program accepts:
+
+```bash
+cd tools && go run ./dist -new-release-key ~/secure/ai-control-mesh-release.key   # prints the public half
+```
+
+Build with `AI_PROXY_RELEASE_KEY_FILE` naming the file (`build-dist` and the release scripts pass the environment on):
+
+```bash
+AI_PROXY_RELEASE_KEY_FILE=~/secure/ai-control-mesh-release.key ./devhelpers/release_scripts/release.sh installers --stable --publish
+```
+
+tools/dist then writes `<file>.sig` beside each `<os>-<arch>/artifact/` program (inside its archive too) and the wheel, covering the version, the file's path and its SHA-256. It builds the public half into the programs (`update.ReleaseKey`) and the wheel (`RELEASE_KEY` in `agent_py/_version.py`). `agent-server downloads fetch` brings the signatures with the release. A signed program refuses an unsigned build, one signed with another key, or a signature for another file or version, and replaces nothing.
+
+Programs built without the variable (from a checkout, or an unsigned release) check the SHA-256 only, as before. The first signed release is installed the usual way; from then on, its programs only take signed updates. Don't lose the key, and don't replace it (`-new-release-key` refuses to overwrite): programs built with it would stop taking updates until they're reinstalled. The one-line installers (`/install.sh`, `/install.ps1`) come from the server you name, so trust in that first install is still trust in that server.
+
 ## Retire the old queue
 
 Removing workflow files prevents new automatic runs after this change is pushed. Existing queued runs keep the workflow files from their original commits. Cancel them in the repository's Actions page, then disable the old Images and Release workflows there if they are still listed. Re-running an old run uses its original configuration. The GitHub credentials available during this migration could read runs but could not cancel or dispatch them (HTTP 403), so queue cleanup requires an account with Actions write access. Stop the old self-hosted runner with its own `stop.ps1` when it is no longer needed; local releases use Podman directly.

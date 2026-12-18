@@ -15,7 +15,7 @@ from urllib.parse import quote
 
 import httpx
 
-from . import common
+from . import common, release
 
 
 class UpdateError(Exception):
@@ -48,6 +48,30 @@ def wheel(index: Dict[str, Any], server: str) -> Dict[str, Any]:
     raise UpdateError(f"the agent-server at {server} offers no Python build ({hint})")
 
 
+def checked(server: str, index: Dict[str, Any], item: Dict[str, Any], sha: str, program: str) -> None:
+    """With a built-in release key (release.py), the wheel's signature, fetched from the server too, must be
+    that key's over this version, path and SHA-256: a server can hand out only releases signed with it."""
+    key = release.release_key()
+    if not key:
+        return
+    path = str(item.get("path") or "")
+    version = str(index.get("version") or "")
+    signature = next((entry for entry in index.get("files") or [] if isinstance(entry, dict) and entry.get("path") == path + ".sig"), None)
+    if signature is None:
+        raise UpdateError(f"the agent-server's build {version} isn't signed, and this program only takes builds signed with its release key; nothing was installed")
+    url = server.rstrip("/") + quote(str(signature.get("url") or ""), safe="/+:")
+    try:
+        with common.client(60, program) as http:
+            response = http.get(url)
+    except httpx.HTTPError as error:
+        raise UpdateError(f"couldn't download {path}.sig: {error}")
+    if response.status_code >= 400:
+        raise UpdateError(f"the agent-server answered {response.status_code} for {path}.sig")
+    why = release.check(key, version, path, sha, response.content[:4096].decode("ascii", "replace"))
+    if why:
+        raise UpdateError(why)
+
+
 def install(server: str, index: Dict[str, Any], program: str) -> str:
     """Downloads the server's wheel, checks it, and installs it with pip. Returns the version installed."""
     item = wheel(index, server)
@@ -71,6 +95,7 @@ def install(server: str, index: Dict[str, Any], program: str) -> str:
             raise UpdateError(f"couldn't download {name}: {error}")
         if digest.hexdigest() != str(item.get("sha256") or ""):
             raise UpdateError(f"{name} doesn't match the SHA-256 the server lists; nothing was installed")
+        checked(server, index, item, digest.hexdigest(), program)
         want = str(index.get("version") or "")
         said = "nothing"
         # The second try reinstalls over what's there: metadata saying this version is installed while its

@@ -44,11 +44,14 @@ type File struct {
 	URL    string `json:"url"`
 }
 
-// Step is one binary to replace: where it goes, and the file it comes from.
+// Step is one binary to replace: where it goes, the file it comes from, the build's version, and
+// the file's release signature when the build has one (signature.go).
 type Step struct {
-	Program string
-	Target  string
-	File    File
+	Program   string
+	Target    string
+	File      File
+	Version   string
+	Signature *File
 }
 
 // Fetch reads the server's downloads index. It's public, so no sign-in is sent.
@@ -102,7 +105,13 @@ func Plan(index *Index, platform, dir string, programs []string) ([]Step, error)
 		if found == nil {
 			return nil, fmt.Errorf("the agent-server's build %s has no %s for %s", index.Version, program, platform)
 		}
-		steps = append(steps, Step{Program: program, Target: filepath.Join(dir, program+extension), File: *found})
+		step := Step{Program: program, Target: filepath.Join(dir, program+extension), File: *found, Version: index.Version}
+		for i := range index.Files {
+			if index.Files[i].Path == want+".sig" {
+				step.Signature = &index.Files[i]
+			}
+		}
+		steps = append(steps, step)
 	}
 	return steps, nil
 }
@@ -163,6 +172,8 @@ func download(server string, step Step) (string, error) {
 	}
 	if sum := hex.EncodeToString(hash.Sum(nil)); !strings.EqualFold(sum, step.File.SHA256) {
 		return fail(fmt.Errorf("%s doesn't match the agent-server's checksum (got %s, want %s); nothing was replaced", step.File.Path, sum, step.File.SHA256))
+	} else if err := checkSigned(server, step, sum); err != nil {
+		return fail(err)
 	}
 	if err := temporary.Close(); err != nil {
 		return fail(err)

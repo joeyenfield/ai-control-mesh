@@ -89,7 +89,17 @@ func main() {
 	app := flag.Bool("android", true, "also build the Android app, when a JDK and the Android SDK are here")
 	wheel := flag.Bool("python", true, "also build the Python agent and agent-machine (python/) as a wheel")
 	printVersion := flag.Bool("print-version", false, "print the checkout's version and stop (devhelpers/scripts/build-client and build-machine stamp it)")
+	newKey := flag.String("new-release-key", "", "make a release signing key in this file, print its public half and stop (keep the file off the servers; "+ReleaseKeyEnv+" names it for signed builds)")
 	flag.Parse()
+	if *newKey != "" {
+		public, err := newReleaseKey(*newKey)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "dist:", err)
+			os.Exit(1)
+		}
+		fmt.Println(public)
+		return
+	}
 	if *version == "" {
 		*version = BuildVersion(*root)
 	}
@@ -138,6 +148,10 @@ func run(root, out, version string, targets []string, components []Component, na
 	if version == "" || version == "." || version == ".." || strings.ContainsAny(version, `/\:`) {
 		return fmt.Errorf("%q can't name a folder", version)
 	}
+	// Signed builds (sign.go): the key AI_PROXY_RELEASE_KEY_FILE names, if any.
+	if releaseKey, err = loadReleaseKey(); err != nil {
+		return err
+	}
 	// Only this version's folder is replaced: other versions' builds stay.
 	release := filepath.Join(root, out, version)
 	if err := os.RemoveAll(release); err != nil {
@@ -170,6 +184,16 @@ func run(root, out, version string, targets []string, components []Component, na
 				return err
 			}
 			scripts := append(names, installer, uninstaller)
+			// Each program's release signature goes beside it, in the archive too (sign.go).
+			for _, name := range names {
+				signature, err := signFile(release, version, folder+"/"+ArtifactDir+"/"+name)
+				if err != nil {
+					return fmt.Errorf("signing %s for %s: %w", name, target, err)
+				}
+				if signature != "" {
+					scripts = append(scripts, filepath.Base(signature))
+				}
+			}
 			for _, name := range scripts {
 				handed = appendNew(handed, folder+"/"+ArtifactDir+"/"+name)
 			}
@@ -215,6 +239,13 @@ func run(root, out, version string, targets []string, components []Component, na
 		if built != "" {
 			handed = append(handed, built)
 			fmt.Println(filepath.ToSlash(filepath.Join(out, version, built)))
+			signature, err := signFile(release, version, built)
+			if err != nil {
+				return fmt.Errorf("signing the Python wheel: %w", err)
+			}
+			if signature != "" {
+				handed = append(handed, signature)
+			}
 		}
 	}
 	if err := writeSums(release, handed); err != nil {
@@ -281,10 +312,15 @@ func build(dir, folder string, programs []string, version, goos, goarch string) 
 	if goos == "windows" {
 		extension = ".exe"
 	}
+	// A signed build's programs take updates only signed with its key (sign.go).
+	keyFlag, err := releaseKeyFlag(dir)
+	if err != nil {
+		return nil, err
+	}
 	var names []string
 	for _, program := range programs {
 		name := program + extension
-		args := []string{"build", "-buildvcs=false", "-trimpath", "-ldflags", "-s -w -X main.version=" + version}
+		args := []string{"build", "-buildvcs=false", "-trimpath", "-ldflags", "-s -w -X main.version=" + version + keyFlag}
 		// Termux needs a PIE linked for Android's /system/bin/linker64.
 		if goos == "android" {
 			args = append(args, "-buildmode=pie")

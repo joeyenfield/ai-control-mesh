@@ -108,7 +108,12 @@ func Wheel(dir string, project *PyProject, version string) (string, []byte, erro
 	if len(files) == 0 {
 		return "", nil, fmt.Errorf("no Python files in %s", filepath.Join(dir, "agent_py"))
 	}
-	files["agent_py/_version.py"] = []byte(fmt.Sprintf("\"\"\"The version tools/dist built this wheel as: the same as the server's build it came with.\"\"\"\n\nVERSION = %s\n", strconv.Quote(version)))
+	versionFile := fmt.Sprintf("\"\"\"The version tools/dist built this wheel as: the same as the server's build it came with.\"\"\"\n\nVERSION = %s\n", strconv.Quote(version))
+	if public := releasePublic(); public != "" {
+		// A signed build's wheel takes updates only signed with its key (agent_py/update.py, sign.go).
+		versionFile += fmt.Sprintf("RELEASE_KEY = %s\n", strconv.Quote(public))
+	}
+	files["agent_py/_version.py"] = []byte(versionFile)
 	var readme []byte
 	if project.Readme != "" {
 		if readme, err = os.ReadFile(filepath.Join(dir, project.Readme)); err != nil {

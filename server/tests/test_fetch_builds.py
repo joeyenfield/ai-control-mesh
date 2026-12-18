@@ -109,3 +109,20 @@ def test_the_command_refuses_a_version_that_isnt_a_release(tmp_path, monkeypatch
     assert fetch_builds.main(["fetch", "--version", "../x"]) == 2
     assert "isn't a release" in capsys.readouterr().err
     assert not (tmp_path / "dist").exists()
+
+
+def test_a_signed_releases_signatures_come_with_it(tmp_path):
+    """tools/dist/sign.go: each program's signature is in its archive beside it, and the wheel's is a release
+    file; both are laid out where `agent update` and the Python update look for them (<path>.sig)."""
+    files = release_files()
+    files[f"agent-{RELEASE}-linux-amd64.tar.gz"] = tar_gz("linux-amd64", {"agent": b"agent", "agent.sig": b"sig of agent\n", "agent-proxy": b"proxy", "agent-proxy.sig": b"sig\n", "install.sh": b"#!/bin/sh\n"})
+    files[WHEEL + ".sig"] = b"sig of the wheel\n"
+    del files["SHA256SUMS"]
+    files["SHA256SUMS"] = "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in files.items()).encode()
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    target = fetch_builds.fetch(dist, RELEASE, BASE, getter(files), io.StringIO())
+    build = Downloads(dist).served()
+    assert {"linux-amd64/artifact/agent.sig", "linux-amd64/artifact/agent-proxy.sig", f"python/{WHEEL}.sig"} <= set(build.sums)
+    assert (target / "linux-amd64/artifact/agent.sig").read_bytes() == b"sig of agent\n"
+    assert (target / f"python/{WHEEL}.sig").read_bytes() == b"sig of the wheel\n"

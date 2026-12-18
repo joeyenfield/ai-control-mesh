@@ -184,6 +184,10 @@ Plain HTTP between computers isn't blocked outright everywhere: a LAN-only insta
 - Request bodies are capped before a handler reads them: 1 MiB where nobody has signed in yet (signing in, a linked server presenting its code) and 128 MiB everywhere else, enough for an agent's whole context with pictures. A larger one gets `413`, whether its `Content-Length` says so or it keeps arriving.
 - The Helm chart trusts forwarded headers from loopback by default. Set `server.forwardedAllowIps` to your trusted ingress or gateway addresses or CIDRs. Only use `*` when `networkPolicy.publicFrom` and external firewall rules restrict direct access to trusted proxies. An unrestricted public pod port does not make arbitrary forwarded headers trustworthy.
 
+### Updates
+
+- `agent update`, `agent-machine update` and the Python update check each file against the SHA-256 the server lists. Programs from a signed release also check that every file is signed with the release key built into them, so a server can hand out only releases signed with it ([Signed releases](releases.md#signed-releases)).
+
 ## What a machine is trusted with
 
 A machine signed in to the server is in its owner's and its organization's admins' hands, so give machine sign-in, and the admin role, only to people you'd trust with them. Two rules limit what one can do:
