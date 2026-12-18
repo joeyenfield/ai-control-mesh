@@ -204,6 +204,9 @@ func (m *Manager) handle(request Request) (map[string]any, error) {
 		if err != nil {
 			return nil, err
 		}
+		if err := CheckFolder(spec.Volume, machine); err != nil {
+			return nil, err
+		}
 		m.remember(request.Name, spec.Port)
 		others := []Other{}
 		if request.Op == "start" {

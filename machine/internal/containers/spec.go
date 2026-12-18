@@ -5,11 +5,14 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+
+	"ai-control-mesh/machine/internal/settings"
 )
 
 const (
@@ -137,6 +140,23 @@ func text(value any) string {
 	default:
 		return fmt.Sprint(typed)
 	}
+}
+
+// CheckFolder is the machine's own say over a host folder a container mounts: only inside one of its
+// launch folders once links are resolved, and a folder. `docker run` is root here, so a mount of / or of
+// the engine's socket would be the whole machine; a named volume is the engine's own and always fine.
+func CheckFolder(volume string, machine *settings.Machine) error {
+	if volume == "" || volumePattern.MatchString(volume) {
+		return nil
+	}
+	resolved, ok := machine.Within(volume)
+	if !ok {
+		return fmt.Errorf("%s isn't inside one of this machine's launch folders (agent-machine roots add <dir>): a container mounts a named volume or a folder there", volume)
+	}
+	if info, err := os.Stat(resolved); err != nil || !info.IsDir() {
+		return fmt.Errorf("%s isn't a folder", volume)
+	}
+	return nil
 }
 
 // CheckName refuses names that aren't the server's backend names.

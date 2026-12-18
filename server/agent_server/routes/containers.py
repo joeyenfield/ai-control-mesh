@@ -16,7 +16,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 
 from .. import auth, containers, remote
-from ..fleet import FleetError, can_see, owns, runs_containers
+from ..fleet import FleetError, can_see, owns, runs_containers, within_roots
 from ..runtime import Runtime
 
 
@@ -96,7 +96,7 @@ def register(app: FastAPI, runtime: Runtime) -> None:
         engine = fleet.engine(machine, str(data.get("engine") or ""))
         if engine is None:
             raise HTTPException(status_code=400, detail=f"{machine.name} can't run that engine")
-        spec = _spec(data, engine, manager.taken_ports(machine))
+        spec = _spec(data, engine, manager.taken_ports(machine), machine.roots)
         async with runtime.config_lock:
             backend = settings.save_backend(name, {"type": engine["backend_type"], "url": manager.url_for(machine, spec["port"]), "machine": machine.id, "container": spec})
         return {"name": name, "url": backend.url, "machine": machine.id, "spec": spec}
@@ -114,7 +114,7 @@ def register(app: FastAPI, runtime: Runtime) -> None:
         engine = fleet.engine(machine, str(engine_id))
         if engine is None:
             raise HTTPException(status_code=409, detail=f"{machine.name} doesn't offer the {engine_id} engine any more")
-        spec = _spec({**data, "engine": engine_id}, engine, manager.taken_ports(machine, leave_out=name))
+        spec = _spec({**data, "engine": engine_id}, engine, manager.taken_ports(machine, leave_out=name), machine.roots)
         value = {**current.public(), "url": manager.url_for(machine, spec["port"]), "container": spec}
         async with runtime.config_lock:
             settings.save_backend(name, value)
@@ -174,8 +174,9 @@ def register(app: FastAPI, runtime: Runtime) -> None:
             raise failed(exc) from exc
 
 
-def _spec(data: dict[str, Any], engine: dict[str, Any], taken: set[int]) -> dict[str, Any]:
-    """A validated container spec, with a free port on the machine picked when none was given."""
+def _spec(data: dict[str, Any], engine: dict[str, Any], taken: set[int], roots: list[str]) -> dict[str, Any]:
+    """A validated container spec, with a free port on the machine picked when none was given. A host folder
+    it mounts must be inside the machine's launch folders (the machine checks again, links resolved)."""
     raw = {key: data.get(key) for key in ("engine", "image", "port", "gpus", "env", "volume")}
     if not raw.get("port"):
         port = int(engine["port"])
@@ -186,6 +187,9 @@ def _spec(data: dict[str, Any], engine: dict[str, Any], taken: set[int]) -> dict
         spec = containers.validate_spec(raw, engine)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    volume = spec.get("volume") or ""
+    if volume and not containers.VOLUME.fullmatch(volume) and not within_roots(volume, roots):
+        raise HTTPException(status_code=400, detail=f"{volume} isn't inside one of the machine's launch folders: a container mounts a named volume or a folder there")
     if spec["port"] in taken:
         raise HTTPException(status_code=409, detail=f"Port {spec['port']} is already used on that machine")
     return spec

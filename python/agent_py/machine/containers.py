@@ -668,6 +668,7 @@ class Manager:
         check_name(name)
         if op in ("start", "restart"):
             spec, args = prepare(cli, name, target(request))
+            check_folder(spec.volume, machine)
             self.remember(name, spec.port)
             others: List[Dict[str, str]] = []
             if op == "start":
@@ -765,6 +766,19 @@ class Manager:
 
         threading.Thread(target=go, name=f"container {name}", daemon=True).start()
         return job
+
+
+def check_folder(volume: str, machine: settings.Machine) -> None:
+    """The machine's own say over a host folder a container mounts: only inside one of its launch folders
+    once links are resolved, and a folder. `docker run` is root here, so a mount of / or of the engine's
+    socket would be the whole machine; a named volume is the engine's own and always fine."""
+    if not volume or VOLUME_PATTERN.fullmatch(volume):
+        return
+    resolved, inside = machine.within(volume)
+    if not inside:
+        raise SpecError(f"{volume} isn't inside one of this machine's launch folders (agent-machine roots add <dir>): a container mounts a named volume or a folder there")
+    if not os.path.isdir(resolved):
+        raise SpecError(f"{volume} isn't a folder")
 
 
 def prepare(cli: CLI, name: str, wanted: Dict[str, Any]) -> Tuple[Spec, List[str]]:

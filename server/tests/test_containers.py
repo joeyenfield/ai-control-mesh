@@ -131,6 +131,14 @@ def test_create_start_switch_and_delete_containers_on_a_machine(tmp_path):
         assert client.post("/api/containers", json={"name": "x", "machine": "nope", "engine": "ollama"}).status_code == 404
         # The port the machine's own Ollama uses is skipped.
         assert client.post("/api/containers", json={"name": "ollama-cpu", "machine": "m1", "engine": "ollama", "gpus": "none"}).json()["url"] == "http://127.0.0.1:11435"
+        # A host folder only inside the machine's launch folders: `docker run` is root there.
+        machine.machine.roots = ["/srv/work"]
+        for volume in ("/", "/var/run/docker.sock", "/srv/workshop", "/srv/work/../etc"):
+            refused = client.post("/api/containers", json={"name": "mounts", "machine": "m1", "engine": "ollama", "volume": volume})
+            assert refused.status_code == 400 and "launch folders" in refused.json()["detail"], volume
+        mounted = client.post("/api/containers", json={"name": "mounts", "machine": "m1", "engine": "ollama", "volume": "/srv/work/models"})
+        assert mounted.status_code == 201 and mounted.json()["spec"]["volume"] == "/srv/work/models"
+        assert client.delete("/api/containers/mounts").status_code == 200
 
         item = client.get("/api/containers/strata-iq3").json()
         assert item["phase"] == "not_created" and item["machine_name"] == "box-m1" and item["machine_online"]

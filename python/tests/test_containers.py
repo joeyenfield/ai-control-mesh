@@ -81,6 +81,29 @@ def test_run_args_follow_the_engine_templates_and_pythons_digest():
     assert containers.run_args("strata-iq3", changed, "k123", "127.0.0.1")[1] != "67833d78f3a7389c"
 
 
+def test_a_container_mounts_only_named_volumes_and_folders_inside_the_roots(tmp_path):
+    root = tmp_path / "work"
+    (root / "models").mkdir(parents=True)
+    machine = settings.Machine(id="m", roots=[str(root)])
+    for volume in ("", "ollama-models", str(root / "models")):
+        containers.check_folder(volume, machine)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (root / "docker.sock").write_text("")
+    refused = ["/", str(outside), str(root / ".." / "outside"), str(root / "missing"), str(root / "docker.sock")]
+    try:
+        (root / "out").symlink_to(outside, target_is_directory=True)
+        refused.append(str(root / "out"))
+    except OSError:
+        pass
+    for volume in refused:
+        with pytest.raises(SpecError):
+            containers.check_folder(volume, machine)
+    manager = Manager(machine=lambda: settings.Machine(id="m", containers=True, roots=[str(root)]))
+    result = manager.handle({"request": "r1", "op": "start", "name": "llm", "spec": {"engine": "ollama", "volume": "/"}})
+    assert result["ok"] is False and "launch folders" in result["error"]
+
+
 def test_everything_is_refused_until_the_machine_allows_containers():
     manager = Manager(machine=lambda: settings.Machine(id="m"))
     result = manager.handle({"type": "container", "request": "r1", "op": "status"})

@@ -95,6 +95,41 @@ func TestEverythingIsRefusedUntilTheMachineAllowsContainers(t *testing.T) {
 	}
 }
 
+func TestAContainerMountsOnlyNamedVolumesAndFoldersInsideTheRoots(t *testing.T) {
+	root := t.TempDir()
+	models := filepath.Join(root, "models")
+	if err := os.Mkdir(models, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	machine := &settings.Machine{Roots: []string{root}}
+	for _, volume := range []string{"", "ollama-models", models} {
+		if err := CheckFolder(volume, machine); err != nil {
+			t.Fatalf("%q refused: %v", volume, err)
+		}
+	}
+	outside := t.TempDir()
+	socket := filepath.Join(root, "docker.sock")
+	if err := os.WriteFile(socket, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	refused := []string{"/", outside, filepath.Join(root, "..", filepath.Base(outside)), filepath.Join(root, "missing"), socket}
+	// A link inside a root that leads out of it is outside.
+	if err := os.Symlink(outside, filepath.Join(root, "out")); err == nil {
+		refused = append(refused, filepath.Join(root, "out"))
+	}
+	for _, volume := range refused {
+		if err := CheckFolder(volume, machine); err == nil {
+			t.Fatalf("%q accepted", volume)
+		}
+	}
+	// And a start with one is refused before the CLI runs.
+	manager := &Manager{Machine: func() *settings.Machine { return &settings.Machine{Containers: true, Roots: []string{root}} }}
+	result := manager.Handle(Request{ID: "r1", Op: "start", Name: "llm", Spec: map[string]any{"engine": "ollama", "volume": "/"}})
+	if result["ok"] != false || !strings.Contains(result["error"].(string), "launch folders") {
+		t.Fatalf("%v", result)
+	}
+}
+
 // Drives the server's own fake docker (server/tests/fake_docker.py) through a start, a
 // switch and a stop, as the server's console would.
 func TestJobsStartSwitchAndStopContainersWithTheCLI(t *testing.T) {

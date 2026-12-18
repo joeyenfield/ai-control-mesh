@@ -570,7 +570,7 @@ The engine table lives in agent-machine (`machine/internal/containers`), which s
 
 A llama.cpp container runs its router, like the one agent-machine starts: download its models on its model server tab, into the shared volume.
 
-Every container of an engine on a machine shares its volume, so a model is downloaded once. A container can name its own volume, or an absolute folder on the machine, instead.
+Every container of an engine on a machine shares its volume, so a model is downloaded once. A container can name its own volume, or a folder inside one of the machine's launch folders (`agent-machine roots add <dir>`), instead. `docker run` is root on the machine, so a folder anywhere else (`/`, or the engine's socket) is refused.
 
 ### The backend and its checks
 
@@ -588,7 +588,7 @@ backends:
       port: 8080
       gpus: all                     # all, none, or card numbers such as 0 or 0,1
       env: {MODEL: IQ3_XXS, CONTEXT: 32k, KV: q4_0, VISION: "off"}
-      # volume: D:\models\strata    # optional: its own storage
+      # volume: D:\work\models     # optional: its own storage, a volume name or a folder inside a launch folder
 ```
 
 Without a port, the server picks the engine's default, or the next one free on that machine. The **Server settings** page keeps container blocks as they are and ignores new ones: only the containers API (the console's **Containers** tab) or `agent-server config import` changes them.
@@ -602,7 +602,7 @@ On the machine, the container is named `ai-proxy-<backend>`. It listens on `127.
 - plain image names (never something the CLI would read as a flag);
 - `gpus` of `all`, `none` or card numbers;
 - a port from 1024 to 65535;
-- a volume name or an absolute folder.
+- a volume name, or a folder inside one of the machine's launch folders. The machine also resolves links and checks that it's a folder.
 
 **Containers' keys.** A container's port is open to the network, so Strata and llama.cpp containers only answer with a key the server generates for each (the `secrets` table's `container-key:<name>`). The server sends it to the machine with each request about the container, and puts it in agents' requests in place of their placeholder key. Agents need none.
 
