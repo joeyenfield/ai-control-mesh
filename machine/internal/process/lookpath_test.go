@@ -11,6 +11,8 @@ func TestWindowsDrivesInWSLAreSkippedWhenLookingForAProgram(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("WSL is Linux")
 	}
+	// LookPath also looks in agents' usual folders under home (~/.opencode/bin, ...): not this computer's.
+	t.Setenv("HOME", t.TempDir())
 	root := t.TempDir()
 	windows, linux := filepath.Join(root, "c", "npm"), filepath.Join(root, "bin")
 	for _, dir := range []string{windows, linux} {

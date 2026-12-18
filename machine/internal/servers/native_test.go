@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"runtime"
 	"testing"
 
@@ -50,7 +51,20 @@ func TestMain(m *testing.M) {
 		}
 		return
 	}
-	os.Exit(m.Run())
+	// Never this computer's own Ollama service: on a machine set up with `sudo agent-machine servers
+	// service`, the real systemctl and sudo rule would stop and restart it, and the real environment
+	// file would be rewritten with a test's port. Tests that want a service set their own fakes.
+	scratch, err := os.MkdirTemp("", "servers-test-")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	os.Setenv(SystemctlEnv, "[]")
+	os.Setenv(ServiceCtlEnv, "[]")
+	os.Setenv(ServiceEnvEnv, filepath.Join(scratch, "ollama.env"))
+	code := m.Run()
+	os.RemoveAll(scratch)
+	os.Exit(code)
 }
 
 func TestLlamaStartsNativeBinaryWithCorrectExecutableIdentity(t *testing.T) {

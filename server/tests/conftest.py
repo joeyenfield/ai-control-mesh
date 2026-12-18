@@ -17,6 +17,13 @@ import pytest
 
 from agent_server.config import ROOT
 
+# The real agent-machine these tests start (test_client.py) must never reach this computer's own model
+# servers: a systemd ollama.service would be stopped, restarted and given a test's settings through the
+# sudo rule `agent-machine servers service` installs. Tests that want one name a fake.
+os.environ.setdefault("AI_PROXY_SYSTEMCTL_COMMAND", "[]")
+os.environ.setdefault("AI_PROXY_SERVICE_COMMAND", "[]")
+os.environ.setdefault("AI_PROXY_STRATA_COMMAND", "[]")
+
 
 REAL_DATABASE = [ROOT / "logs" / name for name in ("agent-server.sqlite3", "agent-server.sqlite3-wal")]
 SECRETS = [ROOT / "certs" / name for name in ("remote-access-key", "container-keys.json", "users.json", "first-user-password")]

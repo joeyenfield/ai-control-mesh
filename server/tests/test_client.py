@@ -825,7 +825,8 @@ def test_a_fleet_machine_manages_its_model_server_for_the_console(tmp_path, agen
 def test_a_fleet_machine_installs_ollama_with_explicit_gpu_setup(tmp_path, agent_binary, machine_binary):
     prefix = tmp_path / "termux-prefix"
     prefix.mkdir()
-    env = {"PREFIX": str(prefix), "TERMUX_VERSION": "test", "AI_PROXY_OLLAMA_COMMAND": "[]",
+    # An Ollama on this computer's own port must not count as one to stop first.
+    env = {"PREFIX": str(prefix), "TERMUX_VERSION": "test", "AI_PROXY_OLLAMA_COMMAND": "[]", "AI_PROXY_OLLAMA_PORT": str(free_port()),
            "AI_PROXY_OLLAMA_APT": json.dumps([sys.executable, str(Path(__file__).with_name("fake_ollama_apt.py"))])}
     with machine(tmp_path, agent_binary) as m, fleet_machine(m, machine_binary, tmp_path, ["servers", "on"], env=env) as fleet:
         base = f"{m.server}/api/machines/{fleet.box['id']}/servers/ollama"

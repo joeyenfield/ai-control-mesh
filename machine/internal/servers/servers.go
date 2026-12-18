@@ -36,7 +36,9 @@ import (
 const (
 	// Commands to run instead of ollama or strata, as JSON lists of arguments (tests use fakes).
 	OllamaEnv = "AI_PROXY_OLLAMA_COMMAND"
-	StrataEnv = "AI_PROXY_STRATA_COMMAND"
+	// OllamaPortEnv moves the Ollama it manages off OllamaPort, for tests.
+	OllamaPortEnv = "AI_PROXY_OLLAMA_PORT"
+	StrataEnv     = "AI_PROXY_STRATA_COMMAND"
 	// OllamaPort is where Ollama listens by default, and where the fleet looks for it.
 	OllamaPort = 11434
 )
@@ -85,6 +87,10 @@ func (m *Manager) machine() *settings.Machine {
 func (m *Manager) port() int {
 	if m.Port > 0 {
 		return m.Port
+	}
+	// Tests running the real program point it elsewhere, so this computer's own Ollama is never touched.
+	if port, err := strconv.Atoi(os.Getenv(OllamaPortEnv)); err == nil && port > 0 && port < 65536 {
+		return port
 	}
 	return OllamaPort
 }

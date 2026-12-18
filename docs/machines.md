@@ -226,7 +226,7 @@ It reads these environment variables:
 
 The container CLI runs with the machine's environment, so `DOCKER_HOST` and Docker contexts work as they do in a terminal there. agent-machine never uses an `HTTPS_PROXY` from its environment. Started from inside an intercepted agent, it would otherwise loop through that agent's proxy.
 
-Tests replace the programs it runs with JSON lists of arguments: `AI_PROXY_CONTAINER_COMMAND`, `AI_PROXY_OLLAMA_COMMAND`, `AI_PROXY_LLAMACPP_COMMAND`, `AI_PROXY_LLAMACPP_APT` (Termux's `apt-get`), `AI_PROXY_STRATA_COMMAND`, `AI_PROXY_SYSTEMCTL_COMMAND`, `AI_PROXY_SERVICE_COMMAND` and `AI_PROXY_SERVICE_ENV`. `AI_PROXY_LLAMACPP_RELEASES` points the llama.cpp installer at another releases list. `AI_PROXY_MACHINE_STARTED` is set by `agent-machine start` for the run it starts.
+Tests replace the programs it runs with JSON lists of arguments: `AI_PROXY_CONTAINER_COMMAND`, `AI_PROXY_OLLAMA_COMMAND`, `AI_PROXY_LLAMACPP_COMMAND`, `AI_PROXY_LLAMACPP_APT` (Termux's `apt-get`), `AI_PROXY_STRATA_COMMAND`, `AI_PROXY_SYSTEMCTL_COMMAND`, `AI_PROXY_SERVICE_COMMAND` and `AI_PROXY_SERVICE_ENV`. `AI_PROXY_OLLAMA_PORT` moves the Ollama it manages off 11434, so a real one on the computer is never mistaken for it. `AI_PROXY_LLAMACPP_RELEASES` points the llama.cpp installer at another releases list. `AI_PROXY_MACHINE_STARTED` is set by `agent-machine start` for the run it starts.
 
 ## The fleet connection
 

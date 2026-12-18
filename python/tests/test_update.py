@@ -14,6 +14,7 @@ import json
 import os
 import subprocess
 import sys
+import sysconfig
 import time
 import zipfile
 from pathlib import Path
@@ -68,7 +69,29 @@ def served_build(tmp_path, monkeypatch):
 def venv(tmp_path_factory) -> Path:
     folder = tmp_path_factory.mktemp("venv")
     subprocess.run([sys.executable, "-m", "venv", "--system-site-packages", str(folder)], check=True, capture_output=True, timeout=300)
-    return folder / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    python = folder / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    # --system-site-packages sees the base interpreter's packages only. When the tests run in a virtualenv
+    # themselves, its dependencies (httpx, ...) are there instead: link them into a folder the new one lists
+    # after its own, so what the update installs still comes first. This project's own packages and
+    # metadata stay out, so only the update's copy answers for agent_py.
+    own = {sysconfig.get_paths()[key] for key in ("purelib", "platlib")}
+    base = {sysconfig.get_paths(vars={"base": sys.base_prefix, "platbase": sys.base_exec_prefix})[key] for key in ("purelib", "platlib")}
+    if own - base:
+        parent = folder.parent / f"{folder.name}-parent"
+        parent.mkdir(exist_ok=True)
+        try:
+            for directory in own - base:
+                for entry in Path(directory).iterdir():
+                    name = entry.name.lower()
+                    if name.startswith(("agent_py", "ai_proxy_agent_py", "ai_coding_agent_server", "agent_server", "__editable__", "_ai_")) or entry.suffix == ".pth":
+                        continue
+                    if not (parent / entry.name).exists():
+                        (parent / entry.name).symlink_to(entry, target_is_directory=entry.is_dir())
+        except OSError:
+            return python  # no links here (Windows without the privilege): as before
+        site = subprocess.run([str(python), "-c", "import sysconfig; print(sysconfig.get_paths()['purelib'])"], check=True, capture_output=True, text=True, timeout=60).stdout.strip()
+        Path(site, "tests-parent.pth").write_text(f"{parent}\n", encoding="utf-8")
+    return python
 
 
 def outside_checkout(python: Path) -> dict:

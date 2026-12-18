@@ -923,7 +923,11 @@ class Manager:
     @property
     def port(self) -> int:
         # Read when used, so tests can point the module at another port.
-        return self._port or OLLAMA_PORT
+        if self._port:
+            return self._port
+        # Tests running the real program point it elsewhere, so this computer's own Ollama is never touched.
+        value = os.environ.get("AI_PROXY_OLLAMA_PORT", "")
+        return int(value) if value.isdigit() and 0 < int(value) < 65536 else OLLAMA_PORT
 
     @property
     def llama_port(self) -> int:
