@@ -136,12 +136,15 @@ class Table:
     options the console shows and checks, and extra variables of the server's own prefix. Ollama's and
     llama.cpp's (llamacpp.py) are each one, as in the Go agent-machine (settings_table.go)."""
 
-    def __init__(self, settings_: List[Dict[str, Any]], groups: List[str], file: str, extra: Callable[[str], str]) -> None:
+    def __init__(self, settings_: List[Dict[str, Any]], groups: List[str], file: str, extra: Callable[[str], str],
+                 check: Optional[Callable[[Dict[str, Any]], str]] = None) -> None:
         self.settings = settings_
         self.groups = groups
         self.file = file
         # Why a variable can't be set as an extra one, or "" when it can.
         self.extra = extra
+        # Why a whole config can't be saved (or loaded), or "" when it can.
+        self.check = check
 
     def path(self) -> Path:
         return settings.home() / self.file
@@ -202,6 +205,9 @@ class Table:
         config["extra_env"] = as_text(data.get("extra_env"))
         # A bad line is refused on saving rather than on starting.
         self.parse_extra(config["extra_env"])
+        reason = self.check(config) if self.check else ""
+        if reason:
+            raise Refused(reason)
         return config
 
     def managed(self, config: Dict[str, Any]) -> Dict[str, Optional[str]]:
@@ -256,10 +262,23 @@ class Table:
 def _ollama_extra(name: str) -> str:
     if not name.startswith("OLLAMA_") or name == "OLLAMA_HOST":
         return "only OLLAMA_* variables (other than OLLAMA_HOST) can be set here"
+    if name == "OLLAMA_ORIGINS":
+        return "set CORS origins in their own field, which checks them"
+    # Where Ollama finds or unpacks the runners it executes: never named from the console.
+    if name in ("OLLAMA_RUNNERS_DIR", "OLLAMA_TMPDIR"):
+        return "where Ollama finds the programs it runs can't be set from the console"
     return ""
 
 
-OLLAMA_TABLE = Table(SETTINGS, GROUPS, "ollama.json", _ollama_extra)
+def _ollama_check(config: Dict[str, Any]) -> str:
+    # Ollama has no sign-in: a wildcard origin lets any web page this computer's user opens pull, delete
+    # and run models here. Name the pages that may, one by one.
+    if "*" in as_text(config.get("origins")):
+        return "CORS origins can't use *: name each page that may call Ollama, such as http://localhost:3000"
+    return ""
+
+
+OLLAMA_TABLE = Table(SETTINGS, GROUPS, "ollama.json", _ollama_extra, _ollama_check)
 
 
 def schema() -> Dict[str, Any]:

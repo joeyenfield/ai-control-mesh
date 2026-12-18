@@ -38,6 +38,12 @@ func TestLlamaSettingsAreCheckedAndSaved(t *testing.T) {
 		{"extra_env": "LLAMA_ARG_TOOLS_RUNTIME=docker:alpine"},
 		{"extra_env": "LLAMA_ARG_MCP_SERVERS_JSON={}"},
 		{"extra_env": "LLAMA_ARG_MODELS_PRESET=/etc/presets.ini"},
+		// Files, folders and addresses llama-server would read, serve, write or fetch.
+		{"extra_env": "LLAMA_ARG_CHAT_TEMPLATE_FILE=/etc/shadow"},
+		{"extra_env": "LLAMA_ARG_STATIC_PATH=/"},
+		{"extra_env": "LLAMA_ARG_SLOT_SAVE_PATH=/home"},
+		{"extra_env": "LLAMA_ARG_ENDPOINT_SLOTS=1"},
+		{"extra_env": "LLAMA_ARG_MODEL_URL=http://169.254.169.254/"},
 	} {
 		if _, err := SaveLlamaConfig(refused); err == nil {
 			t.Fatalf("accepted %v", refused)
@@ -382,5 +388,64 @@ func TestInstallingInTermuxUsesItsPackages(t *testing.T) {
 	}
 	if answer := manager.Handle(Request{ID: "u", Op: "uninstall", Kind: "llamacpp"}); answer["ok"] != false {
 		t.Fatalf("removed Termux's packages: %v", answer)
+	}
+}
+
+// writeTar is a .tar.gz of entries: a name ending in "->target" is a link to target, any other a file.
+func writeTar(t *testing.T, path string, entries ...string) {
+	t.Helper()
+	var buffer bytes.Buffer
+	zipped := gzip.NewWriter(&buffer)
+	archive := tar.NewWriter(zipped)
+	for _, entry := range entries {
+		name, target, link := strings.Cut(entry, "->")
+		header := &tar.Header{Name: name, Mode: 0o644, Typeflag: tar.TypeReg, Size: 2}
+		if link {
+			header = &tar.Header{Name: name, Linkname: target, Mode: 0o777, Typeflag: tar.TypeSymlink}
+		}
+		if err := archive.WriteHeader(header); err != nil {
+			t.Fatal(err)
+		}
+		if !link {
+			archive.Write([]byte("hi"))
+		}
+	}
+	archive.Close()
+	zipped.Close()
+	if err := os.WriteFile(path, buffer.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAnArchivesLinksStayBesideTheirFiles(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinks need privileges on Windows")
+	}
+	base := t.TempDir()
+	good := filepath.Join(base, "good.tar.gz")
+	writeTar(t, good, "build/bin/libggml.so.1", "build/bin/libggml.so->libggml.so.1")
+	if err := untar(good, filepath.Join(base, "good")); err != nil {
+		t.Fatalf("a versioned library link: %v", err)
+	}
+	if data, err := os.ReadFile(filepath.Join(base, "good", "build", "bin", "libggml.so")); err != nil || string(data) != "hi" {
+		t.Fatalf("the link doesn't lead to its library: %q %v", data, err)
+	}
+	// Each link looks inside on its own, but a -> . makes a/b land at b, so a/b -> .. is the parent.
+	for _, entries := range [][]string{
+		{"a->.", "a/b->..", "a/b/escaped"},
+		{"up->..", "up/escaped"},
+		{"lib/x->../..", "lib/x/escaped"},
+		{"abs->/tmp"},
+	} {
+		dest := filepath.Join(base, "unpacked")
+		os.RemoveAll(dest)
+		bad := filepath.Join(base, "bad.tar.gz")
+		writeTar(t, bad, entries...)
+		if err := untar(bad, dest); err == nil {
+			t.Fatalf("%v unpacked", entries)
+		}
+		if _, err := os.Stat(filepath.Join(base, "escaped")); err == nil {
+			t.Fatalf("%v wrote outside the folder", entries)
+		}
 	}
 }

@@ -596,6 +596,11 @@ func inside(dest, name string) (string, error) {
 	return filepath.Join(dest, clean), nil
 }
 
+// plainName is a file name with no folder in it: not empty, ".", "..", or anything with a separator.
+func plainName(name string) bool {
+	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, `/\:`)
+}
+
 func unpack(archive, name, dest string) error {
 	if err := os.MkdirAll(dest, 0o700); err != nil {
 		return err
@@ -677,13 +682,11 @@ func untar(archive, dest string) error {
 				return err
 			}
 		case tar.TypeSymlink:
-			// Shared libraries link to their versioned names; a link may only point within the folder.
+			// Shared libraries link to their versioned names, beside them. Only that: a target with a
+			// folder in it could be chained (a -> ., then a/b -> ..) to reach outside while each looks inside.
 			target := header.Linkname
-			if filepath.IsAbs(target) {
-				return fmt.Errorf("%q links outside the archive", header.Name)
-			}
-			if _, err := inside(dest, filepath.Join(filepath.Dir(header.Name), target)); err != nil {
-				return fmt.Errorf("%q links outside the archive", header.Name)
+			if !plainName(target) {
+				return fmt.Errorf("%q links to %q: only a file beside it", header.Name, target)
 			}
 			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 				return err

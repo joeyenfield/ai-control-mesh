@@ -59,6 +59,8 @@ type table struct {
 	groups   []string
 	// extra says why a variable can't be set as an extra one, or "" when it can.
 	extra func(name string) string
+	// check, when set, says why a whole config can't be saved (or loaded), or nil when it can.
+	check func(config map[string]any) error
 	// file is the settings' file in agent-machine's folder.
 	file string
 }
@@ -201,6 +203,11 @@ func (t table) validate(data map[string]any) (map[string]any, error) {
 	// A bad line is refused on saving rather than on starting.
 	if _, err := t.parseExtra(config["extra_env"].(string)); err != nil {
 		return nil, err
+	}
+	if t.check != nil {
+		if err := t.check(config); err != nil {
+			return nil, err
+		}
 	}
 	return config, nil
 }

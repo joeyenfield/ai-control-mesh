@@ -45,6 +45,9 @@ def test_llamacpp_settings_are_checked_and_saved():
         {"ctx_size": "big"}, {"flash_attn": "sometimes"}, {"cache_type_k": "q2"}, {"device": "CUDA0\nLLAMA_ARG_AGENT=1"},
         {"extra_env": "PATH=/tmp"}, {"extra_env": "LLAMA_ARG_HOST=0.0.0.0"}, {"extra_env": "LLAMA_API_KEY=secret"},
         {"extra_env": "LLAMA_ARG_TOOLS_RUNTIME=docker:alpine"}, {"extra_env": "LLAMA_ARG_MCP_SERVERS_JSON={}"},
+        {"extra_env": "LLAMA_ARG_CHAT_TEMPLATE_FILE=/etc/shadow"}, {"extra_env": "LLAMA_ARG_STATIC_PATH=/"},
+        {"extra_env": "LLAMA_ARG_SLOT_SAVE_PATH=/home"}, {"extra_env": "LLAMA_ARG_ENDPOINT_SLOTS=1"},
+        {"extra_env": "LLAMA_ARG_MODEL_URL=http://169.254.169.254/"},
         {"extra_env": "LLAMA_ARG_MODELS_PRESET=/etc/presets.ini"},
     ):
         with pytest.raises(servers.Refused):
@@ -467,3 +470,33 @@ def test_a_llamacpp_container_serves_its_router_with_the_servers_key():
                  "-e LLAMA_ARG_PORT=8080", "-e LLAMA_ARG_CTX_SIZE=32768"):
         assert want in joined, (want, joined)
     assert "s3cret" not in containers.command_line("docker", args, "s3cret")
+
+
+def _tar(path: Path, *entries: str) -> None:
+    """A .tar.gz of entries: a name with "->target" is a link to target, any other a file."""
+    with tarfile.open(path, "w:gz") as archive:
+        for entry in entries:
+            name, link, target = entry.partition("->")
+            info = tarfile.TarInfo(name)
+            if link:
+                info.type, info.linkname, info.mode = tarfile.SYMTYPE, target, 0o777
+                archive.addfile(info)
+            else:
+                info.size, info.mode = 2, 0o644
+                archive.addfile(info, io.BytesIO(b"hi"))
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symlinks need privileges on Windows")
+def test_an_archives_links_stay_beside_their_files(tmp_path):
+    # machine/internal/servers/llamacpp_test.go TestAnArchivesLinksStayBesideTheirFiles
+    good = tmp_path / "good.tar.gz"
+    _tar(good, "build/bin/libggml.so.1", "build/bin/libggml.so->libggml.so.1")
+    llamacpp.untar(str(good), tmp_path / "good")
+    assert (tmp_path / "good" / "build" / "bin" / "libggml.so").read_text() == "hi"
+    # Each link looks inside on its own, but a -> . makes a/b land at b, so a/b -> .. is the parent.
+    for entries in (("a->.", "a/b->..", "a/b/escaped"), ("up->..", "up/escaped"), ("lib/x->../..", "lib/x/escaped"), ("abs->/tmp",)):
+        bad = tmp_path / "bad.tar.gz"
+        _tar(bad, *entries)
+        with pytest.raises(llamacpp.Refused):
+            llamacpp.untar(str(bad), tmp_path / "unpacked" / entries[0].split("->")[0].replace("/", "_"))
+        assert not (tmp_path / "escaped").exists(), entries

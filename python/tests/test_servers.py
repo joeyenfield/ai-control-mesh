@@ -379,7 +379,10 @@ def test_ollama_settings_are_checked_and_saved():
     assert answer["ok"] and current["config"]["kv_cache_type"] == "q4_0" and current["applied_matches_saved"] is None
     assert "host" not in {item["key"] for item in current["schema"]["settings"]}
     for bad in ({"context_length": 10}, {"kv_cache_type": "q2"}, {"num_parallel": "many"},
-                {"extra_env": "LD_PRELOAD=/tmp/x.so"}, {"extra_env": "OLLAMA_HOST=0.0.0.0:1"}, {"extra_env": "not a line"}):
+                {"extra_env": "LD_PRELOAD=/tmp/x.so"}, {"extra_env": "OLLAMA_HOST=0.0.0.0:1"}, {"extra_env": "not a line"},
+                # Ollama has no sign-in: no page may be every page.
+                {"origins": "*"}, {"origins": "http://localhost:3000,https://*"}, {"extra_env": "OLLAMA_ORIGINS=*"},
+                {"extra_env": "OLLAMA_RUNNERS_DIR=/tmp/evil"}, {"extra_env": "OLLAMA_TMPDIR=/tmp/evil"}):
         assert not manager.handle({"request": "r2", "op": "configure", "kind": "ollama", "config": bad})["ok"], bad
     answer = manager.handle({"request": "r3", "op": "configure", "kind": "ollama", "config": {
         "context_length": 32768.0, "flash_attention": False, "keep_alive": "2h", "gpus": "0", "extra_env": "# note\nOLLAMA_FOO=bar\nOLLAMA_BAZ="}})

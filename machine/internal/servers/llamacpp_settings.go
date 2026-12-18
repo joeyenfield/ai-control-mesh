@@ -77,8 +77,11 @@ var LlamaSettings = []Setting{
 // llamaReserved is what agent-machine sets itself, or the server must never set.
 var llamaReserved = []string{"LLAMA_ARG_HOST", "LLAMA_ARG_PORT", "LLAMA_API_KEY", "LLAMA_ARG_API_KEY", "LLAMA_ARG_API_KEY_FILE", "LLAMA_ARG_MODELS_PRESET", "LLAMA_ARG_REUSE_PORT", "LLAMA_ARG_CORS_ORIGINS"}
 
-// llamaForbidden are parts of names that switch on tools, MCP or agent mode: ways for a model to run things here.
-var llamaForbidden = []string{"TOOL", "MCP", "AGENT", "SSL", "PROPS"}
+// llamaForbidden are parts of names that switch on tools, MCP or agent mode (ways for a model to run things
+// here), or that name files, folders or addresses for llama-server to read, serve, write or fetch: a
+// template, prompt, grammar or schema file's text reaches the model and so whoever asks it, static files
+// and saved slots are files on this computer, and a URL is fetched from here.
+var llamaForbidden = []string{"TOOL", "MCP", "AGENT", "SSL", "PROPS", "FILE", "PATH", "STATIC", "SLOT", "URL", "LORA", "CONTROL", "DIR"}
 
 var llamaTable = table{
 	settings: LlamaSettings, groups: LlamaGroups, file: "llamacpp.json",

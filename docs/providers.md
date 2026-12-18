@@ -378,10 +378,10 @@ With `agent-machine servers on`, the machine's Ollama **Server settings** (on it
 | | Vulkan backend | `OLLAMA_VULKAN` | off |
 | | New engine | `OLLAMA_NEW_ENGINE` | off |
 | Server | Models directory | `OLLAMA_MODELS` | Ollama's own |
-| | CORS origins | `OLLAMA_ORIGINS` | none |
+| | CORS origins (each page by name; never `*`) | `OLLAMA_ORIGINS` | none |
 | | Debug logging | `OLLAMA_DEBUG` | off |
 
-- **Environment** takes extra variables as `KEY=VALUE` lines. Only `OLLAMA_*` variables are allowed, so the server can't change what else a program on the machine runs with. A blank value unsets one. Every setting's value is one line.
+- **Environment** takes extra variables as `KEY=VALUE` lines. Only `OLLAMA_*` variables are allowed, so the server can't change what else a program on the machine runs with. `OLLAMA_RUNNERS_DIR` and `OLLAMA_TMPDIR`, which choose where Ollama finds the programs it runs, can't be set. `OLLAMA_ORIGINS` goes in its own field, which refuses `*`: Ollama has no sign-in, so a wildcard would let any web page the machine's user opens pull, delete and run models there. A blank value unsets one. Every setting's value is one line.
 - **Warnings** show for a context below 16K (and stronger below 8K), more than one parallel request, and a quantized KV cache without Flash Attention.
 - **Where it listens** isn't a setting: agent-machine sets `OLLAMA_HOST` itself. Ollama listens on `127.0.0.1` when the machine is the server's own computer or carries agents' traffic through [tunnels](machines.md#tunnels), else on `0.0.0.0` so the server can reach it.
 - **Log** shows `ollama.log` in agent-machine's folder, the output of the Ollama it started.
@@ -482,7 +482,7 @@ The settings are the machine's: agent-machine keeps them in `llamacpp.json` in i
 | Server | Web UI | `LLAMA_ARG_UI` | off |
 | | Metrics endpoint | `LLAMA_ARG_ENDPOINT_METRICS` | off |
 
-- **Environment** takes extra variables as `KEY=VALUE` lines, only `LLAMA_ARG_*` and `GGML_*` ones. Where it listens, an API key, a presets file and CORS can't be set there, and neither can anything that turns on llama-server's built-in tools, MCP servers or agent mode (a name with `TOOL`, `MCP`, `AGENT`, `SSL` or `PROPS`): those would let a model run things on the machine. agent-machine drops them from its own environment too.
+- **Environment** takes extra variables as `KEY=VALUE` lines, only `LLAMA_ARG_*` and `GGML_*` ones. Where it listens, an API key, a presets file and CORS can't be set there, and neither can anything that turns on llama-server's built-in tools, MCP servers or agent mode (a name with `TOOL`, `MCP`, `AGENT`, `SSL` or `PROPS`): those would let a model run things on the machine. Nor can anything that names a file, folder or address for llama-server to read, serve, write or fetch (a name with `FILE`, `PATH`, `STATIC`, `SLOT`, `URL`, `LORA`, `CONTROL` or `DIR`): a template or prompt file's text would reach whoever asks the model, and saved slots are files on the machine. Use the **Settings** fields for the GGUF and download folders. agent-machine drops them from its own environment too.
 - **A thinking budget** makes the most difference on a slow machine: a small thinking model on a phone can think for hundreds of tokens before every answer.
 - **Log** shows `llamacpp.log` in agent-machine's folder, the output of the llama-server it started.
 

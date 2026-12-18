@@ -86,8 +86,9 @@ SETTINGS = [
 
 # What agent-machine sets itself, or the server must never set.
 RESERVED = ["LLAMA_ARG_HOST", "LLAMA_ARG_PORT", "LLAMA_API_KEY", "LLAMA_ARG_API_KEY", "LLAMA_ARG_API_KEY_FILE", "LLAMA_ARG_MODELS_PRESET", "LLAMA_ARG_REUSE_PORT", "LLAMA_ARG_CORS_ORIGINS"]
-# Parts of names that switch on tools, MCP or agent mode: ways for a model to run things here.
-FORBIDDEN = ["TOOL", "MCP", "AGENT", "SSL", "PROPS"]
+# Parts of names that switch on tools, MCP or agent mode, or name files, folders or addresses for
+# llama-server to read, serve, write or fetch (machine/internal/servers/llamacpp_settings.go says why).
+FORBIDDEN = ["TOOL", "MCP", "AGENT", "SSL", "PROPS", "FILE", "PATH", "STATIC", "SLOT", "URL", "LORA", "CONTROL", "DIR"]
 
 
 def _extra(name: str) -> str:
@@ -907,6 +908,11 @@ def unzip(archive: str, dest: Path) -> None:
                 total += write_file(path, source, bool(mode & 0o111), MAX_UNPACKED - total)
 
 
+def plain_name(name: str) -> bool:
+    """A file name with no folder in it: not empty, ".", "..", or anything with a separator."""
+    return name not in ("", ".", "..") and not any(char in name for char in "/\\:")
+
+
 def untar(archive: str, dest: Path) -> None:
     total = 0
     with tarfile.open(archive, "r:gz") as reader:
@@ -919,14 +925,11 @@ def untar(archive: str, dest: Path) -> None:
                 if source is not None:
                     total += write_file(path, source, bool(entry.mode & 0o111), MAX_UNPACKED - total)
             elif entry.issym():
-                # Shared libraries link to their versioned names; a link may only point within the folder.
+                # Shared libraries link to their versioned names, beside them. Only that: a target with a
+                # folder in it could be chained (a -> ., then a/b -> ..) to reach outside while each looks inside.
                 target = entry.linkname
-                if os.path.isabs(target) or target.startswith(("/", "\\")):
-                    raise Refused(f"{json.dumps(entry.name)} links outside the archive")
-                try:
-                    inside(dest, os.path.join(os.path.dirname(entry.name), target))
-                except Refused:
-                    raise Refused(f"{json.dumps(entry.name)} links outside the archive")
+                if not plain_name(target):
+                    raise Refused(f"{json.dumps(entry.name)} links to {json.dumps(target)}: only a file beside it")
                 path.parent.mkdir(parents=True, exist_ok=True)
                 try:
                     os.remove(path)

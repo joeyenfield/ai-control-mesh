@@ -6,6 +6,7 @@ package servers
 // ones, so the server can't set what else a program here runs with.
 
 import (
+	"errors"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -62,7 +63,22 @@ var ollamaTable = table{
 		if !strings.HasPrefix(name, "OLLAMA_") || name == "OLLAMA_HOST" {
 			return "only OLLAMA_* variables (other than OLLAMA_HOST) can be set here"
 		}
+		if name == "OLLAMA_ORIGINS" {
+			return "set CORS origins in their own field, which checks them"
+		}
+		// Where Ollama finds or unpacks the runners it executes: never named from the console.
+		if name == "OLLAMA_RUNNERS_DIR" || name == "OLLAMA_TMPDIR" {
+			return "where Ollama finds the programs it runs can't be set from the console"
+		}
 		return ""
+	},
+	check: func(config map[string]any) error {
+		// Ollama has no sign-in: a wildcard origin lets any web page this computer's user opens pull,
+		// delete and run models here. Name the pages that may, one by one.
+		if strings.Contains(asText(config["origins"]), "*") {
+			return errors.New("CORS origins can't use *: name each page that may call Ollama, such as http://localhost:3000")
+		}
+		return nil
 	},
 }
 

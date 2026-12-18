@@ -31,6 +31,12 @@ func TestOllamaSettingsAreCheckedAndSaved(t *testing.T) {
 		{"num_parallel": "many"},
 		{"extra_env": "LD_PRELOAD=/tmp/x.so"},
 		{"extra_env": "OLLAMA_HOST=0.0.0.0:1"},
+		// Ollama has no sign-in: no page may be every page.
+		{"origins": "*"},
+		{"origins": "http://localhost:3000,https://*"},
+		{"extra_env": "OLLAMA_ORIGINS=*"},
+		{"extra_env": "OLLAMA_RUNNERS_DIR=/tmp/evil"},
+		{"extra_env": "OLLAMA_TMPDIR=/tmp/evil"},
 		{"extra_env": "not a line"},
 	} {
 		if answer := manager.Handle(Request{ID: "r2", Op: "configure", Kind: "ollama", Config: bad}); answer["ok"] != false {
