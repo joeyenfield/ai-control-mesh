@@ -422,6 +422,11 @@ def test_only_folders_that_exist_inside_the_roots_count(tmp_path):
     for agent in ("", "--shell"):
         with pytest.raises(presence.Refused):
             presence.check({"agent": agent, "project": str(root / "new" / "app")}, machine)
+    # An organization's own definition runs whatever it says: only with commands on, as a shell.
+    with pytest.raises(presence.Refused, match="commands on"):
+        presence.check({"agent": "ours", "project": str(root / "new" / "app"), "custom": True}, machine)
+    machine.commands = True
+    assert presence.check({"agent": "ours", "project": str(root / "new" / "app"), "custom": True}, machine)
 
 
 def test_folders_are_listed_in_order_without_files(tmp_path):

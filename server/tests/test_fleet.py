@@ -139,6 +139,41 @@ def test_a_machine_without_launches_turned_on_refuses(tmp_path):
         assert response.status_code == 409 and "launches on" in response.json()["detail"]
 
 
+def test_an_organizations_own_agent_starts_only_where_a_shell_could(tmp_path):
+    """An organization's definition names any executable, arguments and environment, so starting it on a machine
+    needs the terminal grant and commands on, as a shell does; the machine is told, and checks commands itself."""
+    app = create_app(org_settings(tmp_path))
+    alice, bob, dave = signed_in(app, "alice"), signed_in(app, "bob"), signed_in(app, "dave")
+    with alice, bob, dave, machine(alice, hello(agents=["qwen", "ours"])) as socket:
+        saved = dave.put("/api/orgs/acme/agents/ours", json={"definition": {"name": "Ours", "executable": "qwen"}})
+        assert saved.status_code == 200, saved.text
+        granted = alice.put("/api/machines/m1/access", json={"access": {"launch": {"teams": ["acme/core"]}, "view": {"orgs": ["acme"]}}})
+        assert granted.status_code == 200, granted.text
+        # A launch grant isn't enough for it, even with commands on.
+        response = bob.post("/api/machines/m1/launch", json={"agent": "ours", "project": ROOT})
+        assert response.status_code == 403 and "terminal grant" in response.json()["detail"]
+        # The owner has every grant, but the machine doesn't take commands.
+        response = alice.post("/api/machines/m1/launch", json={"agent": "ours", "project": ROOT})
+        assert response.status_code == 409 and "commands on" in response.json()["detail"]
+        # A server's own agent needs only the launch grant, and isn't marked custom.
+        answer: dict = {}
+        thread = threading.Thread(target=lambda: answer.update(response=bob.post("/api/machines/m1/launch", json={"agent": "qwen", "project": ROOT, "model": "m"})))
+        thread.start()
+        request = json.loads(socket.receive_text())
+        assert request["agent"] == "qwen" and "custom" not in request
+        socket.send_text(json.dumps({"type": "launch_failed", "launch": request["launch"], "error": "stop here"}))
+        thread.join(timeout=10)
+    with alice, machine(alice, hello(agents=["qwen", "ours"], commands=True)) as socket:
+        answer = {}
+        thread = threading.Thread(target=lambda: answer.update(response=alice.post("/api/machines/m1/launch", json={"agent": "ours", "project": ROOT})))
+        thread.start()
+        request = json.loads(socket.receive_text())
+        assert request["agent"] == "ours" and request["custom"] is True
+        socket.send_text(json.dumps({"type": "launch_failed", "launch": request["launch"], "error": "stop here"}))
+        thread.join(timeout=10)
+        assert answer["response"].status_code == 502
+
+
 def test_an_admin_adds_a_machines_model_server_as_a_backend(tmp_path):
     settings = org_settings(tmp_path)
     app = create_app(settings)

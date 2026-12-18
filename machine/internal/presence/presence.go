@@ -581,10 +581,13 @@ type Launch struct {
 	MCP []string `json:"mcp"`
 	// Account is the provider account the agent runs with (its id), which the server checked for whoever asked.
 	Account string `json:"account"`
+	// Custom marks an agent that isn't one of the server's own definitions (an organization's, or one
+	// let in over a bridge): it runs whatever its author wrote, so it needs commands on as a shell does.
+	Custom bool `json:"custom"`
 }
 
-// Check is the machine's own say over a launch, whatever the server allowed: launches on,
-// and the folder inside one of the roots. It returns the folder resolved.
+// Check is the machine's own say over a launch, whatever the server allowed: launches on (and
+// commands on for a custom agent), and the folder inside one of the roots. It returns the folder resolved.
 func Check(request Launch, machine *settings.Machine) (string, error) {
 	if !machine.Launches {
 		return "", errors.New("this machine doesn't take launches (agent-machine launches on)")
@@ -593,6 +596,9 @@ func Check(request Launch, machine *settings.Machine) (string, error) {
 	// something a launch never may.
 	if request.Agent == "" || strings.HasPrefix(request.Agent, "-") {
 		return "", errors.New("name an agent")
+	}
+	if request.Custom && !machine.Commands {
+		return "", errors.New("this machine only starts the server's own agents; an organization's own definition can run any command (agent-machine commands on)")
 	}
 	return inRoots(request.Project, machine)
 }

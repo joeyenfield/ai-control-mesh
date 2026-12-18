@@ -138,7 +138,7 @@ If it went anyway, `agent-machine start` starts it again. The server's [Access l
 
 - **`containers on`** lets the server run Strata, Ollama or llama.cpp containers here. `docker run` is root on the machine, so it's off until you turn it on, and the machine checks every request itself. `agent-machine containers cli docker` or `podman` always uses that CLI. `auto` (the default) uses Docker when it answers, else Podman. See [Containers machines run](providers.md#containers-machines-run).
 - **`servers on`** lets the server start and stop the Ollama, llama.cpp and Strata profiles installed here, install llama.cpp (Termux's packages, or llama.cpp's own build from GitHub, checked by SHA-256, into agent-machine's folder), change Ollama's and llama.cpp's settings, and pull, delete, load and unload models ([llama.cpp](providers.md#llamacpp)). With it on, agent-machine also saves a Strata profile for each model installed in Strata that has none, so every one can be started from the console ([Providers](providers.md#strata)). Without it, the machine still reports its model servers, their models, logs and its load, but changes nothing.
-- **`launches on`** lets the server start agents here. **`commands on`** lets you open a terminal here. **`files on`** lets the console browse and read files here. All three only work inside the folders listed with `roots add`. `roots add` makes the folder absolute and checks that it exists. With launches or files on and no roots, the status display and the command say so.
+- **`launches on`** lets the server start its own agents here. **`commands on`** lets you open a terminal here, and lets the server start organization-defined agents, which can run any command. **`files on`** lets the console browse and read files here. All three only work inside the folders listed with `roots add`. `roots add` makes the folder absolute and checks that it exists. With launches or files on and no roots, the status display and the command say so.
 - **`name`** is the name on **Machines**. The default is the hostname.
 - **`address`** is the host the server uses to reach this machine's model servers, when the address it sees isn't right (behind NAT or a reverse proxy). Without it, the server uses the address the machine connected from. When the address changes, the machine's backends move with it, on the same ports. Most machines don't need it, as agents' traffic goes through the machine itself (see [Tunnels](#tunnels)).
 
@@ -289,9 +289,10 @@ The server checks that:
 - the person asking may launch there (see [Who may use a machine](#who-may-use-a-machine));
 - the machine is connected and has `launches on`;
 - the folder is one of its roots or inside one (no `..`, for Windows and POSIX paths);
-- the agent is one of the server's agents and installed on the machine, and has a model if it needs one.
+- the agent is one of the server's agents and installed on the machine, and has a model if it needs one;
+- for an organization's own agent definition (or one let in from a linked server), the person asking also has the `terminal` feature and the machine has `commands on`. Such a definition names any program, arguments and environment, so starting it is like opening a terminal. The server's own agents need only `launch`.
 
-The machine then checks again, whatever the server allowed. It needs `launches on`, resolves the folder (links followed, made absolute) and checks it's inside a root. A new folder named inside a root is created; only plain names are added below the part that exists.
+The machine then checks again, whatever the server allowed. It needs `launches on` (and `commands on` for an organization's own agent), resolves the folder (links followed, made absolute) and checks it's inside a root. A new folder named inside a root is created; only plain names are added below the part that exists.
 
 It runs, detached and with no window:
 
@@ -367,7 +368,7 @@ A machine's owner may use all its features. Others get them through grants on th
 | Feature | What it allows | Its organization's admins without a grant |
 |---|---|---|
 | `view` | See it: its model servers, their models and logs, its load and the agents running there | Yes |
-| `launch` | Start agents there, and browse its launch folders | No |
+| `launch` | Start the server's own agents there, and browse its launch folders. An organization's own agent definitions also need `terminal` and `commands on` | No |
 | `terminal` | Open terminals there: a shell as the user agent-machine runs as | No |
 | `files` | Browse the files in its launch folders and read them | No |
 | `models` | Pull, delete, load and unload models on its model servers | Yes |

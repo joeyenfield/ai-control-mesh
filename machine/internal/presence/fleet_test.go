@@ -62,6 +62,14 @@ func TestTheMachineChecksEveryLaunchItself(t *testing.T) {
 			t.Fatal("a folder was made outside the root")
 		}
 	}
+	// An organization's own definition runs whatever it says: only with commands on, as a shell.
+	if _, err := Check(Launch{Agent: "ours", Project: inside, Custom: true}, machine); err == nil || !strings.Contains(err.Error(), "commands on") {
+		t.Fatalf("a custom agent with commands off: %v", err)
+	}
+	machine.Commands = true
+	if _, err := Check(Launch{Agent: "ours", Project: inside, Custom: true}, machine); err != nil {
+		t.Fatalf("a custom agent with commands on: %v", err)
+	}
 	machine.Launches = false
 	if _, err := Check(Launch{Agent: "qwen", Project: inside}, machine); err == nil || !strings.Contains(err.Error(), "launches on") {
 		t.Fatalf("launches off: %v", err)

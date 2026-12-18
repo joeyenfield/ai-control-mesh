@@ -152,8 +152,8 @@ class ProviderCLIs:
 
 
 def check(request: Dict[str, Any], machine: settings.Machine) -> str:
-    """The machine's own say over a launch, whatever the server allowed: launches on, and the folder
-    inside one of the roots. A new project folder is made, below the part that exists. Returns the folder."""
+    """The machine's own say over a launch, whatever the server allowed: launches on (and commands on for
+    a custom agent), and the folder inside one of the roots. A new project folder is made, below the part that exists. Returns the folder."""
     if not machine.launches:
         raise Refused("this machine doesn't take launches (agent-machine launches on)")
     # The agent is the first argument of the agent command: an option there (--shell) would start
@@ -161,6 +161,10 @@ def check(request: Dict[str, Any], machine: settings.Machine) -> str:
     agent = str(request.get("agent") or "")
     if not agent or agent.startswith("-"):
         raise Refused("name an agent")
+    # An organization's own definition (or one let in over a bridge) runs whatever its author wrote:
+    # only with commands on, as a shell.
+    if request.get("custom") and not machine.commands:
+        raise Refused("this machine only starts the server's own agents; an organization's own definition can run any command (agent-machine commands on)")
     folder = str(request.get("project") or "")
     if not folder:
         raise Refused("name a folder")

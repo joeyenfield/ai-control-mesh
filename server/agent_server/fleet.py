@@ -949,6 +949,13 @@ class Fleet:
 
     # Launches
 
+    def custom_agent(self, agent_id: str) -> bool:
+        """Whether an agent isn't one of the server's own definitions (shipped, or a site admin's): an
+        organization's, one let in over a bridge, or unknown. Only site admins write the server's own."""
+        with self.db.read() as connection:
+            row = connection.execute(select(schema.agents.c.org).where(schema.agents.c.id == agent_id)).first()
+        return row is None or row[0] is not None
+
     async def launch(self, machine: Machine, identity: Identity | None, request: dict[str, Any], launch_id: str | None = None, guest: dict[str, Any] | None = None) -> dict[str, Any]:
         """Starts an agent there. request["account"] is a provider account the route already checked for
         whoever asked (provider_accounts.for_launch), with launch_id the grant it made for it.
@@ -958,6 +965,13 @@ class Fleet:
         bridge, the backends it may use), which the machine's launcher finds by the launch id (guest_launch)."""
         if guest is None and not can_launch(identity, machine):
             raise FleetError(403, "Only the machine's owner, or the teams it lets, can start agents on it.")
+        # An organization's own definition (or one let in over a bridge) names any executable, arguments and
+        # environment: starting it runs whatever its author wrote, as a shell would. So it needs what a shell
+        # needs: the terminal grant, and the machine taking commands (checked below, and by the machine).
+        custom = self.custom_agent(str(request.get("agent") or ""))
+        if custom and guest is None and not allowed(identity, machine, "terminal"):
+            raise FleetError(403, "That agent is your organization's own definition, which runs what it says like a terminal would: "
+                                  "starting it here needs the machine's terminal grant too.")
         where = await self._where(machine) if self.cluster.scaled else ""
         if where:
             body = {"user": identity.user if identity else None, "request": request, "launch": launch_id, "guest": guest}
@@ -967,6 +981,9 @@ class Fleet:
             raise FleetError(409, f"{machine.name} isn't connected: agent-machine isn't running there, or isn't signed in here (agent-machine login, then agent-machine start).")
         if not machine.launches:
             raise FleetError(409, f"{machine.name} doesn't take launches. Run `agent-machine launches on` there to allow it.")
+        if custom and not machine.commands:
+            raise FleetError(409, f"{machine.name} only starts the server's own agents. Run `agent-machine commands on` there to "
+                                  "start organization-defined agents too: they can run any command.")
         project = str(request.get("project") or "").strip()
         if not within_roots(project, machine.roots):
             raise FleetError(400, "Choose a folder inside one of the machine's launch folders (agent-machine roots add <dir>).")
@@ -985,6 +1002,9 @@ class Fleet:
             # Shared MCP servers for the agent, as checked by the route (mcp.choose).
             "mcp": [str(item) for item in request.get("mcp") or []],
         }
+        if custom:
+            # The machine refuses it unless it takes commands (presence.CheckLaunch), whatever was checked here.
+            message["custom"] = True
         if account:
             # The provider account the agent runs with (agent --account): its id, never a credential.
             message["account"] = account

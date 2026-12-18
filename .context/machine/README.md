@@ -43,7 +43,7 @@ All child process call sites use `process.Command` / `CommandContext`: headless 
 4. Tunnels reach only reported provider ports, containers' ports and the bridge. A container's port counts only from a spec that passed `Validate` (on a start, restart or status about it); removing the container or turning containers off closes it (`containers.Manager.Ports`).
 5. Provider operations call fixed loopback paths. Ollama stop only stops the Ollama it started, and the same for llama-server, which always listens on loopback only. llama.cpp is only installed from Termux's packages or a GitHub release whose SHA-256 matches GitHub's digest, unpacked inside its own folder; its settings never turn on llama-server's tools, MCP or agent mode.
 6. Strata keys are redacted in logs. MCP commands, env and headers never leave the machine (the hello carries names). The bridge checks its per-run key in constant time and re-reads `mcp.json` on every request.
-7. A launch is refused when this computer's agent-proxy carries traffic to another server.
+7. A launch is refused when this computer's agent-proxy carries traffic to another server. A launch marked `custom` (an organization's own definition, or a bridged one: it runs whatever its author wrote) needs `commands on`, as a shell does.
 8. Updates install only the server's build, verified by SHA-256.
 
 ## Extending and testing
