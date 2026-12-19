@@ -49,6 +49,8 @@ SECRET_JSON_TEXT = re.compile(
     r'("(?:[^"\\]*(?:pass(?:word|phrase)?|secret|token|authori[sz]ation|api[_-]?key|credential|cookie|private[_-]?key)[^"\\]*|key|code)"\s*:\s*)"(?:[^"\\]|\\.)*"',
     re.I,
 )
+# Header names that carry a signature or a signed assertion rather than a secret's name.
+SIGNED_HEADER = re.compile(r"signature|assertion", re.I)
 REDACTED = "[redacted]"
 # Kinds of body kept as text; anything else is described by its size and type.
 TEXT_TYPES = ("json", "text/", "x-www-form-urlencoded", "xml", "javascript", "x-ndjson", "event-stream")
@@ -75,7 +77,9 @@ def _headers(raw: list[tuple[bytes, bytes]]) -> dict[str, str]:
     kept: dict[str, str] = {}
     for key, value in raw:
         name = key.decode("latin-1").lower()
-        if name in SECRET_HEADERS:
+        # Named ones, and any whose name says it carries a credential (x-auth-token, a linked server's
+        # mesh-signature and mesh-assertion, a provider's own key header).
+        if name in SECRET_HEADERS or SECRET_NAME.search(name) or SIGNED_HEADER.search(name):
             kept[name] = REDACTED
         else:
             kept[name] = (kept[name] + ", " if name in kept else "") + value.decode("latin-1")

@@ -143,3 +143,15 @@ def test_redaction():
     cut = body(b'{"messages": [], "refresh_token": "abc", "x', 10**6, "application/json")
     assert cut["truncated"] and '"refresh_token": "[redacted]"' in cut["text"] and "abc" not in cut["text"]
     assert body(b"\x89PNG....", 8, "image/png") == {"bytes": 8, "truncated": False, "omitted": "image/png body"}
+
+
+def test_headers_named_like_credentials_are_redacted():
+    from agent_server.request_log import _headers
+
+    kept = _headers([
+        (b"X-Auth-Token", b"t"), (b"x-access-token", b"t"), (b"mesh-signature", b"kid=1,sig"), (b"mesh-assertion", b"a"),
+        (b"anthropic-api-key", b"k"), (b"x-ai-proxy-session", b"s-1"), (b"content-type", b"application/json"),
+    ])
+    assert all(kept[name] == "[redacted]" for name in ("x-auth-token", "x-access-token", "mesh-signature", "mesh-assertion", "anthropic-api-key"))
+    # What isn't a credential stays readable: which session, what kind of body.
+    assert kept["x-ai-proxy-session"] == "s-1" and kept["content-type"] == "application/json"
