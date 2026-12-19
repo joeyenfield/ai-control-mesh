@@ -103,6 +103,14 @@ Image tags are `X.Y.Z`. Add `--promote` with `--stable --publish` only when you 
 
 A server hands out the builds `agent update`, `agent-machine update` and the Python update install, and each checks the SHA-256 the server lists. That proves the file arrived intact, not that you built it: a server someone else controls could hand out builds of its own. Signing closes that. Programs built with a release key take an update only when every file is signed with that key.
 
+This project's builds are signed (by Jenkins, since 2.1.70) with the release key whose public half is:
+
+```text
+LHXmFss9l7qHRXACmYwLZl7Hlz2JNchY/VOGWB5KvxU=
+```
+
+Every program and wheel in a build has a `<file>.sig` beside it: an Ed25519 signature, in base64, over `ai-control-mesh release 1`, the version, the file's path in the build and its SHA-256, each on its own line. That's the message `client/internal/update/signature.go` checks.
+
 Make the key once, on a computer you trust, and keep the file off every server and out of the repository. Whoever holds it can make builds every signed program accepts:
 
 ```bash
