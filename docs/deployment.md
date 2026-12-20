@@ -28,7 +28,7 @@ AI_PROXY_VERSION=2.0.1 docker compose -f deploy/compose/server/compose.yaml -f d
 docker build -f server/Dockerfile -t agent-server .     # or one image by hand
 ```
 
-The image builds the console with Node, then installs the server on `python:3.13-slim`. It runs as a non-root user (`agent`, uid 10001), listens on `0.0.0.0:9999`, and checks `/health` every 30 seconds. It sets `AI_PROXY_HOME=/app`, `AI_PROXY_HOST=0.0.0.0` and `AI_PROXY_UI_BUILD=0`.
+The image builds the console with Node, then installs the server on `python:3.13-slim`. It runs as a non-root user (`agent`, uid 10001), listens on `0.0.0.0:9999`, and checks `/health` every 30 seconds. It sets `AI_PROXY_HOME=/app`, `AI_PROXY_HOST=0.0.0.0` and `AI_PROXY_UI_BUILD=0`. The Compose file runs `agent-server` and `agent-auth` with `no-new-privileges` and drops their Linux capabilities: `agent-auth` keeps none, and `agent-server` only `CHOWN`, `DAC_OVERRIDE` and `FOWNER`, for the root shell that runs `downloads fetch`.
 
 The `marketing-site` service serves `site/` on `127.0.0.1:8080` for the reverse proxy. The public website uses the apex and `www` hostnames, the application console uses `console.<domain>`, and agent and machine clients can use `api.<domain>`.
 

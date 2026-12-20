@@ -46,6 +46,9 @@ services:
     image: ${AI_PROXY_IMAGES:-ghcr.io/joeyenfield}/agent-server:${AI_PROXY_IMAGE_TAG:-latest}
     entrypoint: ["agent-auth"]
     restart: unless-stopped
+    # It runs as an ordinary user and needs no Linux capabilities, nor any way to gain them.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     depends_on:
       postgres:
         condition: service_healthy
@@ -98,6 +101,11 @@ services:
   agent-server:
     image: ${AI_PROXY_IMAGES:-ghcr.io/joeyenfield}/agent-server:${AI_PROXY_IMAGE_TAG:-latest}
     restart: unless-stopped
+    # It runs as an ordinary user: no setuid program in the image can raise it. Only the root shell
+    # `downloads fetch` below uses keeps the capabilities it needs to write into ../../../dist.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
     depends_on:
       postgres:
         condition: service_healthy
