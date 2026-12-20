@@ -84,6 +84,10 @@ def test_everything_but_sign_in_and_the_console_files_needs_an_account(tmp_path)
         assert alice.get("/api/sessions").status_code == 200
         # A page on another site can't use the cookie to change things.
         assert alice.post("/api/sessions", json={"client": "x", "backend": "test"}, headers={"origin": "http://evil.example"}).status_code == 403
+        # Nor one whose browser left Origin out, but still said it came from another site.
+        for site in ("cross-site", "same-site"):
+            assert alice.post("/api/sessions", json={"client": "x", "backend": "test"}, headers={"sec-fetch-site": site}).status_code == 403
+        assert alice.post("/api/sessions", json={"client": "x", "backend": "test"}, headers={"sec-fetch-site": "same-origin"}).status_code != 403
         issuer(app).revoke(alice.cookies.get("ai_proxy_session"))
         assert alice.get("/api/sessions").status_code == 401
 

@@ -33,7 +33,8 @@ def same_origin(connection: HTTPConnection) -> bool:
     """
     origin = connection.headers.get("origin")
     if not origin:
-        return True
+        # Programs send neither header; a browser that left Origin out still says where the request came from.
+        return connection.headers.get("sec-fetch-site", "").lower() in {"", "same-origin", "none"}
     app = connection.scope.get("app")
     runtime = getattr(app.state, "runtime", None) if app else None
     if runtime and origin in runtime.settings.console_origins:
