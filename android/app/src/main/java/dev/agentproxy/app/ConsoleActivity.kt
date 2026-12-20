@@ -80,6 +80,9 @@ class ConsoleActivity : Activity() {
             domStorageEnabled = true
             // The console's own text sizes; the terminal has its own A-/A+.
             textZoom = 100
+            // The console is a web page: it never reads this phone's files or other apps' content.
+            allowFileAccess = false
+            allowContentAccess = false
             userAgentString = "$userAgentString AgentProxyAndroid/${BuildConfig.VERSION_NAME}"
         }
         // The one object the page can call: it posts the console's agent alerts as notifications.
@@ -89,6 +92,7 @@ class ConsoleActivity : Activity() {
         // A WebView doesn't download: hand files (the app's own APK on Downloads) to the system,
         // which saves them and offers to install. Downloads need no sign-in.
         webView.setDownloadListener { downloadUrl, _, _, _, _ ->
+            if (!isExternalLink(downloadUrl) || !downloadUrl.startsWith("http", ignoreCase = true)) return@setDownloadListener
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(downloadUrl)))
             } catch (_: ActivityNotFoundException) {
@@ -109,6 +113,7 @@ class ConsoleActivity : Activity() {
                     if (launchRedirect) base = target
                     return false
                 }
+                if (!isExternalLink(target.toString())) return true
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, target))
                 } catch (_: ActivityNotFoundException) {

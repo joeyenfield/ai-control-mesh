@@ -45,3 +45,17 @@ internal fun isInternalConsoleUrl(source: String, target: String, launchRedirect
     return sourceScheme == "http" && scheme == "https" &&
         (sourcePort == targetPort || sourcePort == 80 && targetPort == 443)
 }
+
+/**
+ * A link the console doesn't open itself goes to another app only as a web page, an email or a phone
+ * number: a link in a model's answer or a Markdown file must not open some other app's own scheme
+ * (its deep links act inside that app) or a file or content address on this phone.
+ */
+internal fun isExternalLink(target: String): Boolean {
+    val uri = try { URI(target) } catch (_: java.net.URISyntaxException) { return false }
+    return when (uri.scheme?.lowercase()) {
+        "http", "https" -> !uri.host.isNullOrEmpty()
+        "mailto", "tel" -> true
+        else -> false
+    }
+}

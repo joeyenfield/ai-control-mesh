@@ -72,4 +72,19 @@ class ConsoleNavigationTest {
         assertFalse(isInternalConsoleUrl("https://server", "https://server.evil.example", false))
         assertFalse(isInternalConsoleUrl("https://server", "http://server", false))
     }
+
+    @Test
+    fun onlyWebMailAndPhoneLinksLeaveForOtherApps() {
+        assertTrue(isExternalLink("https://example.com/page"))
+        assertTrue(isExternalLink("http://example.com"))
+        assertTrue(isExternalLink("mailto:someone@example.com"))
+        assertTrue(isExternalLink("tel:+15550100"))
+        assertFalse(isExternalLink("intent://scan/#Intent;scheme=zxing;end"))
+        assertFalse(isExternalLink("file:///sdcard/secret.txt"))
+        assertFalse(isExternalLink("content://com.example.provider/item"))
+        assertFalse(isExternalLink("javascript:alert(1)"))
+        assertFalse(isExternalLink("someapp://do/something"))
+        assertFalse(isExternalLink("https:///no-host"))
+        assertFalse(isExternalLink("not a url"))
+    }
 }
