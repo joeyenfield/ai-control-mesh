@@ -114,3 +114,20 @@ def test_the_console_runs_only_its_own_scripts(tmp_path):
         index.write_text("<html><script>otherTheme()</script></html>", encoding="utf-8")
         os.utime(index, ns=(index.stat().st_atime_ns, index.stat().st_mtime_ns + 1_000_000_000))
         assert digest("otherTheme()") in client.get("/sessions").headers["content-security-policy"]
+
+
+def test_replies_without_their_own_policy_run_nothing(tmp_path):
+    """Anything but the console's page (a docs file, an API reply, a refusal, a reply relayed from a machine's
+    model or MCP server with its own Content-Type) runs no script if a browser opens it on this origin."""
+    ui = tmp_path / "ui"
+    ui.mkdir()
+    (ui / "index.html").write_text("<html></html>", encoding="utf-8")
+    with TestClient(help_app(tmp_path, accounts=True, ui_dir=ui)) as client:
+        for reply in (client.get("/help-files/index.md"), client.get("/api/sessions")):
+            assert reply.headers["x-content-type-options"] == "nosniff"
+            assert reply.headers["content-security-policy"] == "default-src 'none'; frame-ancestors 'none'; sandbox"
+        page = client.get("/")
+        assert page.headers["content-security-policy"].startswith("script-src 'self'")
+        assert page.headers.get_list("content-security-policy") == [page.headers["content-security-policy"]]
+        # FastAPI's Swagger UI loads its scripts from a CDN: it keeps working.
+        assert "content-security-policy" not in client.get("/docs").headers

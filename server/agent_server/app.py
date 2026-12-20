@@ -188,7 +188,43 @@ def create_app(
     app.add_middleware(BodyLimit)
     # Added last, so outermost (outside the SessionMiddleware auth.register adds): it records what every layer answered.
     app.add_middleware(AccessLogMiddleware, log=runtime.access_log)
+    # Outside everything, so refusals get it too.
+    app.add_middleware(SecurityHeaders)
     return app
+
+
+# Only the console's page sets a policy that lets scripts run, and FastAPI's own /docs and /redoc pages,
+# which load Swagger UI from a CDN, keep theirs (none).
+OWN_POLICY_PATHS = {"/docs", "/docs/oauth2-redirect", "/redoc"}
+LOCKED_POLICY = b"default-src 'none'; frame-ancestors 'none'; sandbox"
+
+
+class SecurityHeaders:
+    """nosniff on every reply, and a policy that runs nothing on any reply without its own. Replies relayed
+    from a machine's model or MCP server keep the upstream's Content-Type: an HTML one opened in a browser
+    must not run on the console's origin, where the session cookie is."""
+
+    def __init__(self, app: Any):
+        self.app = app
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        own_policy = scope["path"] in OWN_POLICY_PATHS
+
+        async def headed(message: Any) -> None:
+            if message.get("type") == "http.response.start":
+                headers = list(message.get("headers") or [])
+                names = {name.lower() for name, _ in headers}
+                if b"x-content-type-options" not in names:
+                    headers.append((b"x-content-type-options", b"nosniff"))
+                if b"content-security-policy" not in names and not own_policy:
+                    headers.append((b"content-security-policy", LOCKED_POLICY))
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, headed)
 
 
 def _register_ready(app: FastAPI, runtime: Runtime) -> None:
