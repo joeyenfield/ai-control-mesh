@@ -670,3 +670,25 @@ def test_the_issuer_starts_in_a_state_folder_it_doesnt_own(tmp_path, monkeypatch
         assert (tmp_path / "issuer" / "issuer-state.sqlite3").is_file()
     finally:
         database.close()
+
+
+def test_idle_rate_counters_are_dropped(issuer, monkeypatch):
+    """Every address and every name typed at the sign-in page gets a counter; idle ones don't pile up."""
+    import agent_server.issuer as issuer_module
+
+    _, service, _ = issuer
+    service.cluster = None
+    now = [1_000_000.0]
+    monkeypatch.setattr(issuer_module.time, "time", lambda: now[0])
+    service.swept = now[0]
+    for number in range(50):
+        service.rate(("password_account", f"name-{number}"), 30)
+    assert len(service.attempts) >= 50
+    now[0] += 601
+    service.rate(("password", "203.0.113.9"), 10)
+    assert set(service.attempts) == {("password", "203.0.113.9")}
+    # A key still in its window keeps its count.
+    for _ in range(9):
+        service.rate(("password", "203.0.113.9"), 10)
+    with pytest.raises(issuer_module.IssuerError):
+        service.rate(("password", "203.0.113.9"), 10)

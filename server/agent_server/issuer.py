@@ -550,6 +550,7 @@ class Issuer:
         self.auth = Auth(UserStore(self.accounts, readonly=True))
         self.server = Server(self)
         self.attempts = defaultdict(deque)
+        self.swept = time.time()
         # Signed JWT access tokens (RFC 9068), which the API checks itself (auth.Auth), instead of opaque ones
         # it introspects here every time. Revocations are published to the API's processes (revoked).
         self.jwt = os.getenv("AI_PROXY_AUTH_JWT_ACCESS_TOKENS") == "1"
@@ -659,6 +660,11 @@ class Issuer:
                 raise
             except Exception:  # noqa: BLE001 - Redis down: count here instead
                 pass
+        if now - self.swept > window:
+            # Every address and every name anyone typed gets a counter: drop the idle ones, or they pile up.
+            self.swept = now
+            for stale in [name for name, times in self.attempts.items() if not times or times[-1] < now - window]:
+                del self.attempts[stale]
         attempts = self.attempts[key]
         while attempts and attempts[0] < now - window:
             attempts.popleft()
